@@ -36,3 +36,9 @@ Necesită TeX Live sau MiKTeX. Din folderul lecției, de două ori (pentru cupri
 cd algolymp/09/01-divisibility
 pdflatex 09-01-divisibility.tex && pdflatex 09-01-divisibility.tex
 ```
+
+## Licență
+
+[![CC BY-NC-SA 4.0](https://img.shields.io/badge/licen%C8%9B%C4%83-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
+
+Materialele pot fi folosite, distribuite și adaptate liber, în scop necomercial, cu menționarea sursei; adaptările se distribuie sub aceeași licență. Textul complet: [LICENSE](LICENSE) ([rezumat](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ro)).
