@@ -7,10 +7,10 @@ Lecții de informatică pentru olimpiadă, sub formă de prezentări LaTeX (Beam
 | Grupa | Lecții |
 |---|---|
 | [Clasa a IX-a](algolymp/09/) | 14 lecții: de la divizibilitate și sortări până la greedy, PINEX și backtracking |
-| [Clasa a VIII-a](algolymp/08/) | Programare dinamică: [introducere](algolymp/08/12-dp-intro/08-12-dp-intro.pdf), [SCM și rucsac](algolymp/08/13-dp-scm-rucsac/08-13-dp-scm-rucsac.pdf) |
-| Clasa a VI-a | [Tablouri 1D: secvențe](algolymp/06/1d-arrays-contiguous-segments/) · [Tablouri 2D: regiuni](algolymp/06/2d-arrays-regions/) · [Two Pointers](algolymp/06/two-pointers/) |
-| Lot juniori | [Arbori indexați binar](algolymp/lot-juniori/aib/lot-juniori-aib.pdf) · [Dijkstra](algolymp/lot-juniori/dijkstra/lot-juniori-dijkstra.pdf) |
-| Lot seniori | [Flux maxim de cost minim](algolymp/lot-seniori/min-cost-max-flow/lot-seniori-min-cost-max-flow.pdf) (cu implementări C++) |
+| [Clasa a VIII-a](algolymp/08/) | Programare dinamică: introducere, SCM și rucsac |
+| [Clasa a VI-a](algolymp/06/) | Tablouri 1D și 2D, Two Pointers |
+| [Lot juniori](algolymp/lot-juniori/) | Arbori indexați binar, Dijkstra |
+| [Lot seniori](algolymp/lot-seniori/) | Flux maxim de cost minim (cu implementări C++) |
 
 ## Infogym
 
