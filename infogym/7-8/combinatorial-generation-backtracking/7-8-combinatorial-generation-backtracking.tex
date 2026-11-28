@@ -2,6 +2,7 @@
 % Compilare (de două ori):  pdflatex 7-8-combinatorial-generation-backtracking.tex
 \documentclass[8pt,mathserif]{beamer}
 \usepackage{../../../resources/themes/infogym-lesson}
+\usepackage{array}
 \setbeamersize{text margin left=0.7cm, text margin right=0.7cm}
 
 \title[Generare combinatorială. Backtracking]{Generare combinatorială.\\Backtracking}
@@ -179,8 +180,8 @@ void back(int k) {
   \raggedright Total: $P(3) = 3! = \mathbf{6}$ permutări
 \end{frame}
 
-\begin{frame}[fragile]{Permutări: implementare}
-  \textbf{Cheia:} \texttt{folosit[v]} marchează elementele deja plasate $\Rightarrow$ fiecare valoare apare o singură dată.
+\begin{frame}[fragile]{Permutări \#1: backtracking}
+  \textbf{Ideea:} \texttt{folosit[v]} marchează elementele deja plasate $\Rightarrow$ fiecare valoare apare o singură dată.
   \begin{lstlisting}
 int x[nmax + 1];
 bool folosit[nmax + 1];
@@ -204,6 +205,83 @@ void back(int k) {
     }
 }
 // Apel: back(1)
+  \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Permutări \#2: \texttt{next\_permutation}}
+  Pe lângă backtracking, permutările se pot genera și cu funcția \texttt{next\_permutation} din biblioteca standard (\texttt{algorithm}), \textbf{fără recursivitate}. Funcția transformă tabloul în \textbf{următoarea permutare în ordine lexicografică} și întoarce \texttt{false} atunci când tabloul era deja ultima permutare.
+  \begin{lstlisting}
+int x[nmax + 1], n;
+
+for (int i = 1; i <= n; i++) {
+    x[i] = i;                    // prima permutare: 1 2 ... n
+}
+do {
+    for (int i = 1; i <= n; i++) {
+        cout << x[i] << " ";
+    }
+    cout << "\n";
+} while (next_permutation(x + 1, x + n + 1));
+  \end{lstlisting}
+  \begin{itemize}
+    \item se pornește de la tabloul \textbf{sortat crescător}; altfel se generează doar permutările care urmează după el
+    \item funcționează și pe tablouri cu valori care se repetă: fiecare permutare distinctă apare o singură dată
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{\texttt{next\_permutation}: cum funcționează}
+  \textbf{Ideea:} pentru permutarea curentă se găsește \textit{succesoarea} în ordine lexicografică, până când sunt epuizate toate cele $n!$ permutări.
+  \begin{block}{Algoritmul (3 pași)}
+    \begin{enumerate}
+      \item se găsește cel mai din dreapta $i$ cu $x[i] < x[i+1]$ (sufixul de după $i$ este descrescător)
+      \item se găsește cel mai din dreapta $j$ cu $x[j] > x[i]$ și se interschimbă $x[i] \leftrightarrow x[j]$
+      \item se inversează sufixul $x[i+1 \ldots n]$
+    \end{enumerate}
+  \end{block}
+  \smallskip
+  \textbf{Exemplu:} $(1,3,2) \rightarrow (2,1,3)$
+  \begin{itemize}
+    \item $x[1] = 1 < x[2] = 3$, deci $i = 1$
+    \item cel mai din dreapta $x[j] > 1$ este $x[3] = 2$; interschimbare: $(2,3,1)$
+    \item inversarea sufixului $(3,1)$ dă $(2,1,3)$
+  \end{itemize}
+  \smallskip
+  \textbf{Complexitate:} $O(n)$ pe permutare, $O(n \cdot n!)$ în total. \alert{Rezultatul este identic cu cel din backtracking, dar fără stivă recursivă.}
+\end{frame}
+
+\begin{frame}[fragile]{\texttt{next\_permutation}: implementare proprie}
+  \lstset{basicstyle=\ttfamily\footnotesize}
+  \begin{lstlisting}
+bool nextPermutation(int x[], int n) {
+    int i = n - 1;
+    while (i > 0 && x[i] >= x[i + 1]) {
+        i--;
+    }
+    if (i == 0) {
+        return false;              // ultima permutare
+    }
+    int j = n;
+    while (x[j] <= x[i]) {
+        j--;
+    }
+    swap(x[i], x[j]);
+    int l = i + 1, r = n;          // inversam sufixul x[i+1..n]
+    while (l < r) {
+        swap(x[l], x[r]);
+        l++;
+        r--;
+    }
+    return true;
+}
+
+// Generarea tuturor permutarilor lui {1..n}; initial x[i] = i
+do {
+    for (int i = 1; i <= n; i++) {
+        cout << x[i] << " ";
+    }
+    cout << "\n";
+} while (nextPermutation(x, n));
+// sau direct: next_permutation(x + 1, x + n + 1)
   \end{lstlisting}
 \end{frame}
 
@@ -266,8 +344,8 @@ void back(int k) {
   Total: $C(4,2) = \dfrac{4!}{2!\cdot 2!} = \mathbf{6}$ combinări. Verificare: $C(4,2) = \dfrac{A(4,2)}{2!} = \dfrac{12}{2} = 6$
 \end{frame}
 
-\begin{frame}[fragile]{Combinări: implementare}
-  \textbf{Cheia:} \texttt{start = x[k-1] + 1} impune ordinea strict crescătoare $\Rightarrow$ nu apar duplicate. Limita \texttt{n - p + k} evită pornirile care nu mai pot fi completate.
+\begin{frame}[fragile]{Combinări \#1: backtracking}
+  \textbf{Ideea:} \texttt{start = x[k-1] + 1} impune ordinea strict crescătoare $\Rightarrow$ nu apar duplicate. Limita \texttt{n - p + k} (explicată pe slide-ul următor) evită pornirile care nu mai pot fi completate.
   \begin{lstlisting}
 const int nmax = 10;
 int x[nmax + 1];
@@ -291,6 +369,32 @@ void back(int k) {
   \end{lstlisting}
 \end{frame}
 
+\begin{frame}{Combinări: de ce ne oprim la $n - p + k$?}
+  La pasul $k$ încercăm $x[k] = v$. Până acum au fost alese $k - 1$ elemente, deci mai avem de ales $p - k + 1$: elementul $v$ și încă $p - k$ elemente.
+  \begin{itemize}
+    \item cele $p - k$ elemente rămase trebuie să fie \textbf{mai mari} decât $v$, deci se aleg dintre cele $n - v$ valori $v + 1, \ldots, n$
+    \item e nevoie de cel puțin atâtea valori disponibile câte locuri libere avem:
+    \[ n - v \ge p - k \quad\Longleftrightarrow\quad v \le n - p + k \]
+  \end{itemize}
+  \smallskip
+  \textbf{Exemplu:} $n = 5$, $p = 3$.
+  \smallskip
+
+  \centering
+  \begin{tabular}{@{}cccl@{}}
+    \toprule
+    $k$ & $n - p + k$ & $x[k]$ ia valori până la & de ce nu mai departe \\
+    \midrule
+    1 & 3 & 3 & dacă $x[1] = 4$, rămâne doar $5$ pentru 2 poziții \\
+    2 & 4 & 4 & dacă $x[2] = 5$, nu mai rămâne nimic pentru $x[3]$ \\
+    3 & 5 & 5 & ultima poziție poate lua orice valoare până la $n$ \\
+    \bottomrule
+  \end{tabular}
+  \smallskip
+
+  \raggedright Fără această limită, bucla ar intra și în ramuri care nu pot ajunge la nicio combinare completă.
+\end{frame}
+
 \begin{frame}{Submulțimi}
   \begin{block}{Definiție}
     O \textbf{submulțime} a lui $\{1, \ldots, n\}$ este orice selecție de elemente, inclusiv mulțimea vidă $\varnothing$ și întreaga mulțime. În total sunt $2^n$ submulțimi.
@@ -298,27 +402,77 @@ void back(int k) {
   \textbf{De ce $2^n$?} Fiecare dintre cele $n$ elemente poate fi \textbf{inclus sau exclus} independent: $\underbrace{2 \times 2 \times \cdots \times 2}_{n \text{ elemente}} = 2^n$. Spre deosebire de combinări, numărul de elemente alese nu este fixat.
   \smallskip
 
-  \textbf{Exemplu} ($n = 3$, mulțimea $\{1,2,3\}$):
+  \textbf{Exemplu} ($n = 3$, mulțimea $\{1,2,3\}$): $\varnothing$, $\{1\}$, $\{2\}$, $\{3\}$, $\{1,2\}$, $\{1,3\}$, $\{2,3\}$, $\{1,2,3\}$. Total: $2^3 = \mathbf{8}$ submulțimi.
   \smallskip
 
-  \centering
-  \begin{tabular}{@{}cl@{\hspace{2cm}}cl@{}}
-    \toprule
-    Mască & Submulțime & Mască & Submulțime \\
-    \midrule
-    \texttt{000} & $\varnothing$ & \texttt{100} & $\{3\}$ \\
-    \texttt{001} & $\{1\}$ & \texttt{101} & $\{1,3\}$ \\
-    \texttt{010} & $\{2\}$ & \texttt{110} & $\{2,3\}$ \\
-    \texttt{011} & $\{1,2\}$ & \texttt{111} & $\{1,2,3\}$ \\
-    \bottomrule
-  \end{tabular}
-
-  \smallskip
-  \raggedright Total: $2^3 = \mathbf{8}$ submulțimi
+  \textbf{Trei abordări}, în ordinea în care le prezentăm:
+  \begin{enumerate}
+    \item[\textbf{\#1}] \textbf{include / exclude}: pentru fiecare element se decide dacă intră sau nu în submulțime
+    \item[\textbf{\#2}] \textbf{alegerea elementului următor}: face mai puține apeluri decât \#1
+    \item[\textbf{\#3}] \textbf{măști de biți}: este cea mai scurtă de scris
+  \end{enumerate}
 \end{frame}
 
-\begin{frame}[fragile]{Submulțimi: alegerea elementului următor}
-  Se afișează submulțimea curentă la fiecare apel, apoi se \textbf{extinde} cu elemente mai mari decât ultimul ales. Fiecare apel corespunde unei submulțimi, deci sunt $2^n$ apeluri.
+\begin{frame}[fragile]{Submulțimi \#1: include / exclude}
+  La fiecare pas se decide dacă elementul $i$ este \textbf{inclus} sau nu.
+  \begin{lstlisting}
+int x[nmax + 1], len, n;
+
+void back(int i) {
+    if (i > n) {
+        for (int j = 1; j <= len; j++) {
+            cout << x[j] << " ";
+        }
+        cout << "\n";
+        return;
+    }
+    back(i + 1);                 // nu luam elementul i
+    x[++len] = i;
+    back(i + 1);                 // luam elementul i
+    len--;
+}
+// Apel: back(1)
+  \end{lstlisting}
+  \textbf{Observație:} sunt $2^{n+1} - 1$ apeluri, deoarece nodurile interne ale arborelui nu afișează nimic (iau doar decizii). Abordarea \#2 face mai puține apeluri.
+\end{frame}
+
+\begin{frame}{Arborele apelurilor: include / exclude}
+  Pentru $n = 3$, fiecare nivel decide soluția pentru un element ($e_i$: inclus sau nu); frunzele sunt cele $2^3 = 8$ submulțimi.
+  \begin{center}
+  \begin{tikzpicture}[
+    level distance=1.35cm,
+    level 1/.style={sibling distance=5.6cm},
+    level 2/.style={sibling distance=2.8cm},
+    level 3/.style={sibling distance=1.4cm},
+    every node/.style={tn}, edge from parent/.style={tedge}
+  ]
+  \node {$e_1$?}
+    child { node {$e_2$?}
+      child { node {$e_3$?}
+        child { node[tsol] {$\varnothing$} edge from parent node[tlbl] {nu} }
+        child { node[tsol] {\{3\}} edge from parent node[tlbl] {da} }
+        edge from parent node[tlbl] {nu} }
+      child { node {$e_3$?}
+        child { node[tsol] {\{2\}} edge from parent node[tlbl] {nu} }
+        child { node[tsol] {\{2,3\}} edge from parent node[tlbl] {da} }
+        edge from parent node[tlbl] {da} }
+      edge from parent node[tlbl] {nu} }
+    child { node {$e_2$?}
+      child { node {$e_3$?}
+        child { node[tsol] {\{1\}} edge from parent node[tlbl] {nu} }
+        child { node[tsol] {\{1,3\}} edge from parent node[tlbl] {da} }
+        edge from parent node[tlbl] {nu} }
+      child { node {$e_3$?}
+        child { node[tsol] {\{1,2\}} edge from parent node[tlbl] {nu} }
+        child { node[tsol] {\{1,2,3\}} edge from parent node[tlbl] {da} }
+        edge from parent node[tlbl] {da} }
+      edge from parent node[tlbl] {da} };
+  \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+\begin{frame}[fragile]{Submulțimi \#2: alegerea elementului următor}
+  Se afișează submulțimea curentă la fiecare apel, apoi se \textbf{extinde} cu elemente mai mari decât ultimul ales. Fiecare apel corespunde unei submulțimi, deci sunt doar $2^n$ apeluri, față de $2^{n+1} - 1$ la \#1.
   \begin{lstlisting}
 int x[nmax + 1], len, n;
 
@@ -363,66 +517,24 @@ void back(int last) {
   Se afișează, în ordine: $\varnothing$, $\{1\}$, $\{1,2\}$, $\{1,2,3\}$, $\{1,3\}$, $\{2\}$, $\{2,3\}$, $\{3\}$.
 \end{frame}
 
-\begin{frame}[fragile]{Submulțimi: include / exclude}
-  La fiecare pas se decide dacă elementul $i$ este \textbf{inclus} sau nu.
-  \begin{lstlisting}
-int x[nmax + 1], len, n;
+\begin{frame}{Submulțimi \#3: măști de biți}
+  Fiecare întreg $\texttt{mask} \in [0, 2^n)$ codifică o submulțime: bitul $i$ (numărat de la $0$) egal cu $1$ înseamnă că elementul $i+1$ este inclus. Parcurgând toate numerele de la $0$ la $2^n - 1$, obținem toate submulțimile.
+  \smallskip
 
-void back(int i) {
-    if (i > n) {
-        for (int j = 1; j <= len; j++) {
-            cout << x[j] << " ";
-        }
-        cout << "\n";
-        return;
-    }
-    back(i + 1);                 // nu luam elementul i
-    x[++len] = i;
-    back(i + 1);                 // luam elementul i
-    len--;
-}
-// Apel: back(1)
-  \end{lstlisting}
-  \textbf{Observație:} sunt $2^{n+1} - 1$ apeluri față de $2^n$, deoarece nodurile interne nu afișează nimic (decizii goale). La alegerea elementului următor, \textbf{fiecare apel afișează o submulțime}.
+  \centering
+  \begin{tabular}{@{}cl@{\hspace{2cm}}cl@{}}
+    \toprule
+    Mască & Submulțime & Mască & Submulțime \\
+    \midrule
+    \texttt{000} & $\varnothing$ & \texttt{100} & $\{3\}$ \\
+    \texttt{001} & $\{1\}$ & \texttt{101} & $\{1,3\}$ \\
+    \texttt{010} & $\{2\}$ & \texttt{110} & $\{2,3\}$ \\
+    \texttt{011} & $\{1,2\}$ & \texttt{111} & $\{1,2,3\}$ \\
+    \bottomrule
+  \end{tabular}
 \end{frame}
 
-\begin{frame}{Arborele apelurilor: include / exclude}
-  Pentru $n = 3$, fiecare nivel decide soluția pentru un element ($e_i$: inclus sau nu); frunzele sunt cele $2^3 = 8$ submulțimi.
-  \begin{center}
-  \begin{tikzpicture}[
-    level distance=1.35cm,
-    level 1/.style={sibling distance=5.6cm},
-    level 2/.style={sibling distance=2.8cm},
-    level 3/.style={sibling distance=1.4cm},
-    every node/.style={tn}, edge from parent/.style={tedge}
-  ]
-  \node {$e_1$?}
-    child { node {$e_2$?}
-      child { node {$e_3$?}
-        child { node[tsol] {$\varnothing$} edge from parent node[tlbl] {nu} }
-        child { node[tsol] {\{3\}} edge from parent node[tlbl] {da} }
-        edge from parent node[tlbl] {nu} }
-      child { node {$e_3$?}
-        child { node[tsol] {\{2\}} edge from parent node[tlbl] {nu} }
-        child { node[tsol] {\{2,3\}} edge from parent node[tlbl] {da} }
-        edge from parent node[tlbl] {da} }
-      edge from parent node[tlbl] {nu} }
-    child { node {$e_2$?}
-      child { node {$e_3$?}
-        child { node[tsol] {\{1\}} edge from parent node[tlbl] {nu} }
-        child { node[tsol] {\{1,3\}} edge from parent node[tlbl] {da} }
-        edge from parent node[tlbl] {nu} }
-      child { node {$e_3$?}
-        child { node[tsol] {\{1,2\}} edge from parent node[tlbl] {nu} }
-        child { node[tsol] {\{1,2,3\}} edge from parent node[tlbl] {da} }
-        edge from parent node[tlbl] {da} }
-      edge from parent node[tlbl] {da} };
-  \end{tikzpicture}
-  \end{center}
-\end{frame}
-
-\begin{frame}[fragile]{Submulțimi: implementare cu măști de biți}
-  Fiecare întreg $\texttt{mask} \in [0, 2^n)$ codifică o submulțime: bitul $i$ egal cu $1$ înseamnă că elementul $i+1$ este inclus.
+\begin{frame}[fragile]{Submulțimi \#3: implementare}
   \begin{lstlisting}
 int a[nmax + 1], n;
 
@@ -436,9 +548,26 @@ for (int mask = 0; mask < (1 << n); mask++) {
 }
   \end{lstlisting}
   \begin{itemize}
-    \item Eficient pentru $n \le 20$: $2^{20} \approx 10^6$ iterații
-    \item \textbf{Combinări cu bitmask:} se rețin doar măștile cu exact $p$ biți setați (\texttt{\_\_builtin\_popcount(mask) == p}). Metoda este mai ineficientă decât backtracking-ul clasic, dar utilă atunci când masca submulțimii există deja
+    \item cea mai scurtă de scris: două bucle, fără recursivitate
+    \item eficientă pentru $n \le 20$: $2^{20} \approx 10^6$ iterații
   \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Combinări \#2: măști de biți}
+  Combinările de $p$ elemente sunt exact submulțimile de dimensiune $p$. Putem genera \textbf{toate} submulțimile cu măști și le păstrăm doar pe cele cu exact $p$ biți setați (\texttt{\_\_builtin\_popcount(mask) == p}).
+  \begin{lstlisting}
+for (int mask = 0; mask < (1 << n); mask++) {
+    if (__builtin_popcount(mask) == p) {
+        for (int i = 0; i < n; i++) {
+            if (mask & (1 << i)) {
+                cout << i + 1 << " ";
+            }
+        }
+        cout << "\n";
+    }
+}
+  \end{lstlisting}
+  \textbf{Mai ineficientă decât backtracking-ul (\#1):} se generează toate cele $2^n$ submulțimi și se aruncă majoritatea. Exemplu: pentru $n = 20$, $p = 2$ se parcurg $2^{20} \approx 10^6$ măști, deși există doar $\binom{20}{2} = 190$ combinări.
 \end{frame}
 
 \begin{frame}{Produs cartezian}
@@ -446,7 +575,7 @@ for (int mask = 0; mask < (1 << n); mask++) {
     Produsul cartezian $A_1 \times A_2 \times \cdots \times A_n$ este mulțimea tuturor secvențelor $(x_1, \ldots, x_n)$ cu $x_k \in A_k$ pentru fiecare $k$.
     \[ |A_1 \times \cdots \times A_n| = \prod_{k=1}^{n} |A_k| \]
   \end{block}
-  \textbf{Diferența față de permutări:} valorile nu trebuie să fie distincte, iar fiecare poziție are \textbf{propriul domeniu}. Dacă $|A_k| = m$ pentru orice $k$, în total sunt $m^n$ secvențe.
+  \textbf{Analogie:} un lacăt cu cifru are $n$ rotițe, iar fiecare rotiță are propriul set de valori. Rotind fiecare rotiță cum vrem, obținem toate combinațiile posibile; acestea sunt elementele produsului cartezian. Valorile se pot repeta (două rotițe pot arăta aceeași cifră), iar dacă fiecare rotiță are $m$ valori, în total sunt $m^n$ combinații.
   \smallskip
 
   \textbf{Exemplu:} $A_1 = \{1,2\}$, $A_2 = \{1,2,3\}$. Toate perechile $(x_1, x_2)$:
@@ -464,8 +593,36 @@ for (int mask = 0; mask < (1 << n); mask++) {
   \raggedright Total: $2 \times 3 = \mathbf{6}$ secvențe; perechile $(1,1)$ și $(2,2)$ sunt valide, deci repetițiile sunt permise
 \end{frame}
 
+\begin{frame}[fragile]{Produs cartezian: $n$ foruri imbricate}
+  Generarea produsului cartezian este echivalentă cu mai multe \texttt{for}-uri imbricate, câte unul pentru fiecare mulțime. Exemplu cu $A_1 = \{1,2\}$, $A_2 = \{1,2,3\}$, $A_3 = \{1,2\}$:
+  \begin{columns}[T]
+    \column{0.46\textwidth}
+    \textbf{2 foruri} ($n = 2$):
+    \begin{lstlisting}
+for (int a = 1; a <= 2; a++) {
+    for (int b = 1; b <= 3; b++) {
+        cout << a << " " << b << "\n";
+    }
+}
+    \end{lstlisting}
+    \column{0.5\textwidth}
+    \textbf{3 foruri} ($n = 3$):
+    \begin{lstlisting}
+for (int a = 1; a <= 2; a++) {
+  for (int b = 1; b <= 3; b++) {
+    for (int c = 1; c <= 2; c++) {
+      cout << a << b << c << "\n";
+    }
+  }
+}
+    \end{lstlisting}
+  \end{columns}
+  \smallskip
+  Problema: $n$ se citește de la tastatură, deci numărul de \texttt{for}-uri nu poate fi scris în cod. Backtracking-ul rezolvă asta: \textbf{recursivitatea simulează un număr variabil de foruri}, iar nivelul $k$ al recursivității este al $k$-lea \texttt{for}.
+\end{frame}
+
 \begin{frame}[fragile]{Produs cartezian: implementare}
-  \textbf{Cheia:} fără \texttt{folosit[]}; fiecare poziție $k$ parcurge independent valorile $1 \ldots \texttt{lim}[k]$, deci repetițiile sunt permise.
+  \textbf{Ideea:} fără \texttt{folosit[]}; fiecare poziție $k$ parcurge independent valorile $1 \ldots \texttt{lim}[k]$, deci repetițiile sunt permise.
   \begin{lstlisting}
 const int nmax = 10;
 int x[nmax + 1];
@@ -496,10 +653,10 @@ void back(int k) {
   \begin{block}{Problemă}
     Se plasează $n$ regine pe o tablă de șah $n \times n$ astfel încât oricare două regine să nu se atace (pe linie, coloană sau diagonală).
   \end{block}
-  \textbf{Modelare:} $x[i]$ este coloana reginei de pe rândul $i$. Deoarece se pune exact o regină pe fiecare rând, conflictele pe linie sunt excluse automat. Rămân de verificat:
+  \textbf{Reprezentarea soluției:} $x[i]$ este coloana reginei de pe rândul $i$. Deoarece se pune exact o regină pe fiecare rând, conflictele pe linie sunt excluse automat. Rămân de verificat:
   \begin{itemize}
     \item \textbf{coloana:} $x[i] \ne x[j]$ pentru $i \ne j$
-    \item \textbf{diagonala:} $|x[i] - x[j]| \ne |i - j|$ pentru $i \ne j$
+    \item \textbf{diagonala:} $|x[i] - x[j]| \ne |i - j|$ pentru $i \ne j$ (justificat pe slide-ul următor)
   \end{itemize}
   \smallskip
   \begin{center}
@@ -526,6 +683,39 @@ void back(int k) {
   Complexitatea este exponențială, dar pruning-ul reduce semnificativ spațiul de căutare. Pentru $n = 8$ există \textbf{92 de soluții}.
 \end{frame}
 
+\begin{frame}{Regine: condiția pentru diagonale}
+  \begin{columns}[T]
+    \column{0.6\textwidth}
+    Reginele de pe rândurile $i$ și $j$ sunt pe pozițiile $(i, x[i])$ și $(j, x[j])$. Ele \textbf{nu} trebuie să fie:
+    \begin{itemize}
+      \item pe aceeași \textbf{diagonală paralelă cu cea principală}: $\text{rând} - \text{coloană}$ este constant
+      \[ i - x[i] = j - x[j] \iff x[i] - x[j] = i - j \]
+      \item pe aceeași \textbf{diagonală paralelă cu cea secundară}: $\text{rând} + \text{coloană}$ este constant
+      \[ i + x[i] = j + x[j] \iff x[i] - x[j] = -(i - j) \]
+    \end{itemize}
+    \column{0.36\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.55]
+      \draw[thick, igNavy!70] (0,0) rectangle (5,5);
+      \foreach \i in {1,2,3,4} {
+        \draw[igNavy!35] (\i,0) -- (\i,5);
+        \draw[igNavy!35] (0,\i) -- (5,\i);
+      }
+      \draw[very thick, igSlate] (0,4) -- (4,0);
+      \draw[very thick, igOchre] (0,1) -- (4,5);
+      \fill[igMarine] (1.5,2.5) circle (0.3);
+      \node[font=\scriptsize\bfseries, text=white] at (1.5,2.5) {Q};
+    \end{tikzpicture}
+
+    {\scriptsize \textcolor{igSlate}{\textbf{linia albastră}}: rând $-$ coloană constant\\
+    \textcolor{igOchre}{\textbf{linia ocru}}: rând $+$ coloană constant}
+  \end{columns}
+  \smallskip
+  Cele două condiții interzise, $x[i] - x[j] = i - j$ și $x[i] - x[j] = -(i - j)$, se pot scrie împreună cu modul:
+  \[ |x[i] - x[j]| = |i - j| \]
+  Prin urmare, două regine nu se atacă pe diagonală când $|x[i] - x[j]| \ne |i - j|$.
+\end{frame}
+
 \begin{frame}[fragile]{N regine: verificarea poziției}
   Noua regină se verifică față de toate cele plasate anterior pe rândurile $1 \ldots k{-}1$.
   \begin{lstlisting}
@@ -545,7 +735,7 @@ bool valid(int k) {
     return true;
 }
   \end{lstlisting}
-  \textbf{Optimizare $O(1)$:} în loc de bucla din \texttt{valid()}, se mențin tablouri \texttt{col[c]}, \texttt{diag1[r - c + n]}, \texttt{diag2[r + c]} care marchează coloanele și diagonalele ocupate.
+  \textbf{Optimizare:} bucla din \texttt{valid()} costă $O(k)$ la fiecare verificare. Pe unul dintre slide-urile următoare o înlocuim cu o verificare în $O(1)$.
 \end{frame}
 
 \begin{frame}[fragile]{N regine: backtracking}
@@ -581,15 +771,44 @@ void back(int k) {
   \end{center}
 \end{frame}
 
+\begin{frame}[fragile]{Regine: de la verificare în $O(k)$ la $O(1)$}
+  Bucla din \texttt{valid()} compară noua regină cu toate cele $k - 1$ regine de dinainte. Verificarea devine $O(1)$ dacă \textbf{reținem ce este deja ocupat}:
+  \begin{itemize}
+    \item \texttt{col[c]}: coloana $c$ este ocupată (verificarea înseamnă doar trei citiri din tablouri, indiferent de $k$)
+    \item \texttt{d1[k - c + n]}: diagonala paralelă cu cea principală este ocupată (pe ea $k - c$ este constant; se adaugă $n$ ca indicele să nu fie negativ)
+    \item \texttt{d2[k + c]}: diagonala paralelă cu cea secundară este ocupată (pe ea $k + c$ este constant)
+  \end{itemize}
+  \begin{lstlisting}
+bool col[2 * nmax + 1], d1[2 * nmax + 1], d2[2 * nmax + 1];
+
+void back(int k) {
+    if (k > n) {
+        // afiseaza x[1..n]
+        return;
+    }
+    for (int c = 1; c <= n; c++) {
+        if (!col[c] && !d1[k - c + n] && !d2[k + c]) {
+            x[k] = c;
+            col[c] = d1[k - c + n] = d2[k + c] = true;
+            back(k + 1);
+            // backtrack
+            col[c] = d1[k - c + n] = d2[k + c] = false;
+        }
+    }
+}
+  \end{lstlisting}
+\end{frame}
+
 \begin{frame}{Traseul calului (\textit{Knight's Tour})}
   \begin{block}{Problemă}
-    Se plasează un cal de șah pe o tablă $n \times n$ astfel încât să viziteze fiecare celulă \textbf{exact o dată} (lanț hamiltonian). Calul se mișcă în L: $(\pm 1, \pm 2)$ sau $(\pm 2, \pm 1)$, deci are cel mult 8 mutări din fiecare celulă.
+    Se plasează un cal de șah pe o tablă $n \times n$ astfel încât să viziteze fiecare celulă \textbf{exact o dată}. Calul se mișcă în L: $(\pm 1, \pm 2)$ sau $(\pm 2, \pm 1)$, deci are cel mult 8 mutări din fiecare celulă. În termeni mai formali, un astfel de traseu se numește și \textbf{lanț hamiltonian}.
   \end{block}
-  \begin{block}{Algoritmul lui Warnsdorff (1823): o euristică}
+  \begin{block}{Algoritmul lui Warnsdorff (1823): o euristică\footnotemark}
     La fiecare pas se alege mutarea care duce în celula cu \textbf{cele mai puține ieșiri nevizitate}. Backtracking pur: $O(8^{n^2})$. Cu Warnsdorff: $O(n^2)$ în practică.
   \end{block}
+  \footnotetext{\textbf{Euristică:} regulă practică, fără garanție de reușită.}
   \begin{center}
-    \includegraphics[height=3.6cm]{knight_tour.png}\\
+    \includegraphics[height=3.3cm]{knight_tour.png}\\
     {\scriptsize Traseu complet pe tablă $8 \times 8$ (numerele indică ordinea mutărilor)}
   \end{center}
 \end{frame}
@@ -633,32 +852,74 @@ void back(int x, int y, int pas) {
   \begin{itemize}
     \item \textbf{Permutări, aranjamente, combinări, submulțimi} $\rightarrow$ backtracking \textbf{optim} (trebuie generate toate soluțiile)
     \item \textbf{N regine, Sudoku, colorarea grafurilor} $\rightarrow$ backtracking cu pruning \textbf{standard}; soluție exponențială inevitabilă
-    \item \textbf{Rucsac 0/1:} DP $O(nW)$ când $W$ este mic; \alert{backtracking cu Branch \& Bound} când $W$ este enorm
+    \item \textbf{Rucsac 0/1:} DP (programarea dinamică, lecția următoare) în $O(nW)$ când $W$ este mic; \alert{backtracking cu Branch \& Bound} când $W$ este enorm
     \item \textbf{Problema spectacolelor:} backtracking $O(2^n)$, \alert{mai bine greedy $O(n \log n)$}
     \item \textbf{Traseul calului:} backtracking pur, exponențial; \alert{mai bine Warnsdorff $O(n^2)$}
-    \item \textbf{Lanț / ciclu hamiltonian, SAT, colorare optimală} $\rightarrow$ probleme \textbf{NP-complete}: backtracking-ul este abordarea clasică
+    \item \textbf{Lanț / ciclu hamiltonian, SAT, colorare optimală} $\rightarrow$ probleme \textbf{NP-complete}\footnote{Fără algoritm polinomial cunoscut; vezi slide-ul următor.}: backtracking-ul este abordarea clasică
   \end{itemize}
   \begin{block}{Regulă practică}
-    Dacă $n \le 20$\textendash{}25, backtracking-ul este viabil. Dacă $n$ este mare, se caută o structură care poate fi exploatată (DP, greedy, Branch \& Bound etc.).
+    Dacă $n \le 20$\textendash{}25, backtracking-ul este viabil. Dacă $n$ este mare, se caută o proprietate a problemei care permite o soluție mai rapidă (DP, greedy, Branch \& Bound etc.).
   \end{block}
 \end{frame}
 
-\begin{frame}{Rucsac 0/1: Branch \& Bound}
+\begin{frame}{Ce este o problemă NP-completă?}
+  Un algoritm este \textbf{polinomial} dacă timpul lui este $O(n)$, $O(n^2)$, $O(n^3)$ etc. (o putere fixă a lui $n$) și \textbf{exponențial} dacă este $O(2^n)$, $O(n!)$ etc. Diferența crește repede:
+  \smallskip
+
+  \centering
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    $n$ & 10 & 20 & 40 & 60 \\
+    \midrule
+    $n^2$ & 100 & 400 & 1\,600 & 3\,600 \\
+    $2^n$ & 1\,024 & $\approx 10^6$ & $\approx 10^{12}$ & $\approx 10^{18}$ \\
+    \bottomrule
+  \end{tabular}
+  \smallskip
+
+  \raggedright
+  \smallskip
+  \begin{columns}[T]
+    \column{0.46\textwidth}
+    \textbf{Probleme cu algoritm polinomial}
+    \begin{itemize}
+      \item sortarea unui șir: $O(n \log n)$
+      \item cel mai scurt drum între două orașe (Dijkstra)
+    \end{itemize}
+    \column{0.5\textwidth}
+    \textbf{Probleme NP-complete}
+    \begin{itemize}
+      \item lanț hamiltonian: există un traseu care trece exact o dată prin fiecare oraș?
+      \item colorarea unui graf cu 3 culori
+    \end{itemize}
+  \end{columns}
+  \smallskip
+  La problemele NP-complete, o soluție dată se \textbf{verifică} rapid (un traseu propus se verifică în $O(n)$), dar pentru \textbf{găsirea} ei singura metodă cunoscută este, în esență, să încerce toate variantele. Nimeni nu a demonstrat că nu există un algoritm polinomial (întrebarea \textit{P vs NP}); dacă s-ar găsi unul pentru o singură problemă NP-completă, toate celelalte s-ar rezolva rapid.
+\end{frame}
+
+\begin{frame}{Rucsac 0/1: ce este Branch \& Bound}
   \begin{block}{Problema}
     Se dau $n$ obiecte cu greutățile $w_i$ și profiturile $p_i$, și un rucsac de capacitate $W$. Se maximizează profitul fără a depăși $W$.
   \end{block}
-  \textbf{De ce nu DP?} Complexitatea $O(nW)$ nu este acceptabilă la $W \le 10^9$. Backtracking-ul cu Branch \& Bound evită parcurgerea tuturor celor $2^n$ submulțimi.
-  \smallskip
+  \textbf{Backtracking simplu:} pentru fiecare obiect se încearcă ambele variante (se ia / nu se ia), deci se parcurg toate cele $2^n$ submulțimi.
+  \begin{block}{Branch \& Bound}
+    \textbf{Branch} (ramificare): la fiecare obiect arborele are două ramuri, \textit{se ia} și \textit{nu se ia}. \textbf{Bound} (limită): înainte de a explora o ramură se calculează o \textbf{estimare optimistă} a profitului pe care l-am putea obține în cel mai bun caz. Dacă $\mathit{profit} + \mathit{estimare} \le \mathit{max\_profit}$, ramura nu poate depăși cel mai bun profit găsit deja și se taie.
+  \end{block}
+  \textbf{De ce nu programare dinamică (DP)?} DP rezolvă rucsacul în $O(nW)$, dar nu este acceptabil la $W$ de până la $10^9$. Programarea dinamică este tema lecției \textbf{următoare}, după aceasta; aici folosim doar backtracking.
+\end{frame}
 
-  \textbf{Cele 4 optimizări:}
-  \begin{enumerate}
-    \item \textbf{sortare} după $p_i / w_i$ descrescător
-    \item \textbf{bound optimist:} rucsacul fracționar ca limită superioară
-    \item \textbf{inițializare greedy:} un $\mathit{max\_profit}$ bun $\Rightarrow$ pruning agresiv
-    \item \textbf{se ia obiectul înainte de a renunța la el}
-  \end{enumerate}
-  \smallskip
-  Dacă $\mathit{profit} + \mathit{bestSuffix}(i, W - \mathit{weight}) \le \mathit{max\_profit}$, ramura se taie (pruning).
+\begin{frame}{Rucsac 0/1: cele 4 optimizări și de ce ajută}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+    \toprule
+    \textbf{Optimizare} & \textbf{De ce ajută} \\
+    \midrule
+    1. \textbf{sortare} după $p_i / w_i$ descrescător & obiectele cele mai rentabile (profit mare pe unitate de greutate) se încearcă primele, deci se găsesc repede soluții bune și estimarea devine mai strânsă \\
+    2. \textbf{estimare optimistă:} rucsacul fracționar & dacă am putea lua și fracțiuni de obiecte, profitul ar fi cel puțin cât al oricărei soluții reale; estimarea nu subestimează niciodată, deci o ramură tăiată pe baza ei nu pierde soluția optimă \\
+    3. \textbf{inițializare greedy} a lui $\mathit{max\_profit}$ & un record bun de la început (nu $0$) taie ramuri încă din primele apeluri, nu abia după prima soluție bună \\
+    4. \textbf{se ia obiectul înainte de a renunța la el} & ramura \textit{se ia} este cea mai promițătoare, deci recordul crește mai devreme și se taie mai mult \\
+    \bottomrule
+  \end{tabular}
 \end{frame}
 
 \begin{frame}[fragile]{Rucsac 0/1: implementare Branch \& Bound}
@@ -697,62 +958,6 @@ void backtrack(int i) {
   \end{lstlisting}
 \end{frame}
 
-\begin{frame}{\texttt{next\_permutation}: generare fără recursivitate}
-  \textbf{Ideea:} pentru permutarea curentă se găsește \textit{succesoarea} în ordine lexicografică, până când sunt epuizate toate cele $n!$ permutări.
-  \begin{block}{Algoritmul (3 pași)}
-    \begin{enumerate}
-      \item se găsește cel mai din dreapta $i$ cu $x[i] < x[i+1]$ (sufixul de după $i$ este descrescător)
-      \item se găsește cel mai din dreapta $j$ cu $x[j] > x[i]$ și se interschimbă $x[i] \leftrightarrow x[j]$
-      \item se inversează sufixul $x[i+1 \ldots n]$
-    \end{enumerate}
-  \end{block}
-  \smallskip
-  \textbf{Exemplu:} $(1,3,2) \rightarrow (2,1,3)$
-  \begin{itemize}
-    \item $x[1] = 1 < x[2] = 3$, deci $i = 1$
-    \item cel mai din dreapta $x[j] > 1$ este $x[3] = 2$; interschimbare: $(2,3,1)$
-    \item inversarea sufixului $(3,1)$ dă $(2,1,3)$
-  \end{itemize}
-  \smallskip
-  \textbf{Complexitate:} $O(n)$ pe permutare, $O(n \cdot n!)$ în total. \alert{Rezultatul este identic cu cel din backtracking, dar fără stivă recursivă.}
-\end{frame}
-
-\begin{frame}[fragile]{\texttt{next\_permutation}: implementare}
-  \lstset{basicstyle=\ttfamily\footnotesize}
-  \begin{lstlisting}
-bool nextPermutation(int x[], int n) {
-    int i = n - 1;
-    while (i > 0 && x[i] >= x[i + 1]) {
-        i--;
-    }
-    if (i == 0) {
-        return false;              // ultima permutare
-    }
-    int j = n;
-    while (x[j] <= x[i]) {
-        j--;
-    }
-    swap(x[i], x[j]);
-    int l = i + 1, r = n;          // inversam sufixul x[i+1..n]
-    while (l < r) {
-        swap(x[l], x[r]);
-        l++;
-        r--;
-    }
-    return true;
-}
-
-// Generarea tuturor permutarilor lui {1..n}; initial x[i] = i
-do {
-    for (int i = 1; i <= n; i++) {
-        cout << x[i] << " ";
-    }
-    cout << "\n";
-} while (nextPermutation(x, n));
-// sau direct: next_permutation(x + 1, x + n + 1)
-  \end{lstlisting}
-\end{frame}
-
 % ==================================================================
 \section{Recapitulare și probleme propuse}
 
@@ -762,11 +967,11 @@ do {
     \toprule
     \textbf{Obiect} & \textbf{Număr} & \textbf{Ce se schimbă în backtracking} \\
     \midrule
-    Permutări & $n!$ & vectorul \texttt{folosit[]}; oprire la $k > n$ \\
+    Permutări & $n!$ & \#1 backtracking cu \texttt{folosit[]}, oprire la $k > n$; \#2 \texttt{next\_permutation} \\
     Aranjamente & $\dfrac{n!}{(n-p)!}$ & ca la permutări; oprire la $k > p$ \\
-    Combinări & $\dbinom{n}{p}$ & valori strict crescătoare: de la $x[k-1] + 1$ până la $n - p + k$ \\
-    Submulțimi & $2^n$ & se extinde cu elemente mai mari, sau include / exclude, sau mască de biți \\
-    Produs cartezian & $\displaystyle\prod_k |A_k|$ & fără \texttt{folosit[]}; fiecare poziție are propriul domeniu \\
+    Combinări & $\dbinom{n}{p}$ & \#1 backtracking: valori strict crescătoare, de la $x[k-1] + 1$ până la $n - p + k$; \#2 măști de biți filtrate cu \texttt{popcount} \\
+    Submulțimi & $2^n$ & \#1 include / exclude; \#2 alegerea elementului următor; \#3 mască de biți \\
+    Produs cartezian & $\displaystyle\prod_k |A_k|$ & ca $n$ foruri imbricate; fără \texttt{folosit[]}, fiecare poziție are propriul domeniu \\
     \bottomrule
   \end{tabular}
   \smallskip
@@ -780,52 +985,62 @@ do {
     \item \textbf{Arbore de decizie:} structură în care fiecare nod este o stare parțială a soluției, fiecare ramură este o decizie, iar frunzele sunt soluții complete (sau ramuri tăiate)
     \item \textbf{Pruning (tăierea ramurilor):} abandonarea unui subarbore \textbf{imediat ce} se constată că nu poate duce la o soluție validă, fără a-l mai explora. Reduce mult spațiul de căutare la problemele cu constrângeri stricte (N regine, Sudoku)
     \item \textbf{Euristică:} regulă de decizie \textbf{aproximativă} care ghidează căutarea spre soluții bune, fără a garanta optimul. Exemplu: algoritmul lui Warnsdorff pentru traseul calului (se alege celula cu cele mai puține ieșiri libere) funcționează foarte bine în practică, dar nu este demonstrat pentru orice $n$
+    \item \textbf{Branch \& Bound:} backtracking care, înainte de a explora o ramură, calculează o estimare optimistă a celui mai bun rezultat posibil în ea și o taie dacă nu poate depăși recordul curent
+    \item \textbf{Problemă NP-completă:} problemă pentru care nu se cunoaște (încă) un algoritm polinomial ($O(n)$, $O(n^2)$ etc.); o soluție dată se verifică rapid, dar găsirea ei cere, în esență, încercarea tuturor variantelor (lanț hamiltonian, colorare)
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Probleme propuse: educaționale}
+\begin{frame}{Probleme propuse: ușoare}
   \large
   \renewcommand{\arraystretch}{1.4}
   \centering
-  \begin{tabular}{@{}p{0.5\textwidth}p{0.3\textwidth}@{}}
-    \href{https://code.algolymp.com/problems/1704}{\textbf{All Permutations of 1 to N}} & \source{AlgoCode 1704} \\
-    \href{https://code.algolymp.com/problems/1705}{\textbf{Cartesian Product Generation}} & \source{AlgoCode 1705} \\
-    \href{https://code.algolymp.com/problems/1364}{\textbf{N Queens Board}} & \source{AlgoCode 1364} \\
-    \href{https://code.algolymp.com/problems/1373}{\textbf{Arrangements of k Elements}} & \source{AlgoCode 1373} \\
-    \href{https://code.algolymp.com/problems/1374}{\textbf{Subsets of k Elements}} & \source{AlgoCode 1374} \\
-    \href{https://code.algolymp.com/problems/1375}{\textbf{Nonempty Subsets}} & \source{AlgoCode 1375} \\
-    \href{https://code.algolymp.com/problems/1376}{\textbf{Distinct Word Anagrams}} & \source{AlgoCode 1376} \\
-    \href{https://code.algolymp.com/problems/1412}{\textbf{Balanced Bracket Strings}} & \source{AlgoCode 1412} \\
+  \begin{tabular}{@{}p{0.55\textwidth}p{0.35\textwidth}@{}}
+    \href{https://www.infoarena.ro/problema/permutari}{\textbf{Generare de permutari}} & \source{infoarena} \\
+    \href{https://www.pbinfo.ro/probleme/196/aranjamente}{\textbf{Aranjamente}} & \source{pbinfo \#196} \\
+    \href{https://www.infoarena.ro/problema/combinari}{\textbf{Combinari}} & \source{infoarena} \\
+    \href{https://www.pbinfo.ro/probleme/198/submultimi}{\textbf{Submultimi}}\newline{\normalsize\textit{(care metodă de a genera submulțimile merge aici?)}} & \source{pbinfo \#198} \\
+    \href{https://www.pbinfo.ro/probleme/1277/produscartezian1}{\textbf{ProdusCartezian1}} & \source{pbinfo \#1277} \\
+    \href{https://codeforces.com/problemset/problem/1097/B}{\textbf{Petr and a Combination Lock}} & \source{Codeforces 1097B} \\
   \end{tabular}
 \end{frame}
 
-\begin{frame}{Probleme propuse: de antrenament (1/2)}
+\begin{frame}{Probleme propuse: medii}
   \large
   \renewcommand{\arraystretch}{1.4}
   \centering
-  \begin{tabular}{@{}p{0.55\textwidth}p{0.3\textwidth}@{}}
-    \href{https://code.algolymp.com/problems/1379}{\textbf{Anagrams with Fixed Vowels}} & \source{AlgoCode 1379} \\
-    \href{https://code.algolymp.com/problems/1383}{\textbf{Binary Sequences with Same Digit Counts}} & \source{AlgoCode 1383} \\
-    \href{https://code.algolymp.com/problems/1386}{\textbf{Constrained Digit Generation}} & \source{AlgoCode 1386} \\
-    \href{https://code.algolymp.com/problems/1403}{\textbf{Increasing Sum Decompositions}} & \source{AlgoCode 1403} \\
-    \href{https://code.algolymp.com/problems/1404}{\textbf{Signed Squares Equal N}} & \source{AlgoCode 1404} \\
-    \href{https://code.algolymp.com/problems/1405}{\textbf{Bounded Banknote Payment}} & \source{AlgoCode 1405} \\
-    \href{https://code.algolymp.com/problems/1406}{\textbf{Cube Towers}} & \source{AlgoCode 1406} \\
+  \begin{tabular}{@{}p{0.5\textwidth}p{0.4\textwidth}@{}}
+    \href{https://www.pbinfo.ro/probleme/1281/regine1}{\textbf{Regine1}} & \source{pbinfo \#1281} \\
+    \href{https://codeforces.com/problemset/problem/550/B}{\textbf{Preparing Olympiad}} & \source{Codeforces 550B} \\
+    \href{https://kilonova.ro/problems/1199}{\textbf{jetoane}} & \source{kilonova \#1199 (ONI 2004)} \\
+    \href{https://codeforces.com/problemset/problem/96/B}{\textbf{Lucky Numbers (easy)}} & \source{Codeforces 96B} \\
+    \href{https://www.pbinfo.ro/probleme/344/paranteze}{\textbf{Paranteze}} & \source{pbinfo \#344} \\
+    \href{https://www.pbinfo.ro/probleme/1327/sirpie}{\textbf{SirPIE}} & \source{pbinfo \#1327} \\
+    \href{https://www.pbinfo.ro/probleme/1332/traseucal}{\textbf{TraseuCal}} & \source{pbinfo \#1332} \\
+    \href{https://cses.fi/problemset/task/1623}{\textbf{Apple Division}} & \source{CSES 1623} \\
   \end{tabular}
 \end{frame}
 
-\begin{frame}{Probleme propuse: de antrenament (2/2)}
+\begin{frame}{Probleme propuse: grele (1/2)}
   \large
   \renewcommand{\arraystretch}{1.4}
   \centering
-  \begin{tabular}{@{}p{0.55\textwidth}p{0.3\textwidth}@{}}
-    \href{https://code.algolymp.com/problems/1411}{\textbf{Distinct Sum Decompositions}} & \source{AlgoCode 1411} \\
-    \href{https://code.algolymp.com/problems/1414}{\textbf{Fazan Word Chains}} & \source{AlgoCode 1414} \\
-    \href{https://code.algolymp.com/problems/1703}{\textbf{Permutations with Min and Max Fixed}} & \source{AlgoCode 1703} \\
-    \href{https://code.algolymp.com/problems/4395}{\textbf{Blocked Queens}} & \source{AlgoCode 4395} \\
-    \href{https://code.algolymp.com/problems/1370}{\textbf{Digit Difference Numbers}} & \source{AlgoCode 1370} \\
-    \href{https://code.algolymp.com/problems/1706}{\textbf{Special Increasing Sequences}} & \source{AlgoCode 1706} \\
-    \href{https://code.algolymp.com/problems/1707}{\textbf{Reciprocal Sum Sequences}} & \source{AlgoCode 1707} \\
+  \begin{tabular}{@{}p{0.5\textwidth}p{0.4\textwidth}@{}}
+    \href{https://www.infoarena.ro/problema/damesah}{\textbf{Problema Damelor}} & \source{infoarena} \\
+    \href{https://www.pbinfo.ro/probleme/1518/sudoku}{\textbf{sudoku}} & \source{pbinfo \#1518} \\
+    \href{https://www.pbinfo.ro/probleme/3954/partitiimultime4}{\textbf{PartitiiMultime4}} & \source{pbinfo \#3954} \\
+    \href{https://www.pbinfo.ro/probleme/2706/serbare2}{\textbf{serbare2}} & \source{pbinfo \#2706} \\
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Probleme propuse: grele (2/2)}
+  \large
+  \renewcommand{\arraystretch}{1.4}
+  \centering
+  \begin{tabular}{@{}p{0.5\textwidth}p{0.4\textwidth}@{}}
+    \href{https://kilonova.ro/problems/1298}{\textbf{reteta}} & \source{kilonova \#1298 (ONI 2008)} \\
+    \href{https://kilonova.ro/problems/1488}{\textbf{farma}} & \source{kilonova \#1488 (ONI 2016)} \\
+    \href{https://kilonova.ro/problems/1225}{\textbf{aritma}} & \source{kilonova \#1225 (ONI 2005)} \\
+    \href{https://kilonova.ro/problems/3119}{\textbf{ornament}} & \source{kilonova \#3119 (OMI Iași 2015)} \\
   \end{tabular}
 \end{frame}
 
@@ -837,6 +1052,9 @@ do {
     \item \textbf{HackerEarth} \textemdash{} „Recursion and Backtracking”: recursivitatea ca mecanism, backtracking-ul ca strategie, exemplu cu labirint
     \item \textbf{Wikipedia} \textemdash{} „Eight queens puzzle”: 92 de soluții pentru $n = 8$, variante, complexitate
     \item \textbf{Wikipedia} \textemdash{} „Knight's tour”: algoritmul lui Warnsdorff, pătrate magice cu traseu de cal
+    \item \href{https://www.pbinfo.ro/probleme/categorii/27/backtracking}{\textbf{pbinfo.ro} \textemdash{} categoria Backtracking}: peste 150 de probleme, cu subcategoriile Elemente de combinatorică și Backtracking în plan
+    \item \href{https://www.infoarena.ro/arhiva-educationala}{\textbf{infoarena} \textemdash{} Arhiva educațională} și \href{https://kilonova.ro/tags/378}{\textbf{kilonova} \textemdash{} tagul Backtracking}: probleme clasice și de olimpiadă
+    \item \href{https://youkn0wwho.academy/topic-list/recursion}{\textbf{YouKn0wWho Academy} \textemdash{} Recursion}: materiale și probleme gradate (CSES, Codeforces)
   \end{enumerate}
 \end{frame}
 
