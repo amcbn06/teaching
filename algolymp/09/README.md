@@ -13,7 +13,7 @@ Urmărește [programa Olimpiadei Naționale de Informatică](https://cdn.sepi.ro
 | [04](04-sorting-bubble-stl-counting/09-04-sorting-bubble-stl-counting.pdf) | **Algoritmi de sortare**<br>Bubble · Selection · Insertion · STL · Counting Sort |
 | [05](05-binary-search/09-05-binary-search.pdf) | **Căutare binară**<br>Varianta clasică · Variații · STL · Complexitate · Căutare binară pe rezultat |
 | [06](06-fibonacci-majority-kadane/09-06-fibonacci-majority-kadane.pdf) | **Șirul lui Fibonacci \| Algoritmi pe șiruri**<br>Elementul majoritar · Subsecvența de sumă maximă |
-| [07](07-2d-arrays/09-07-2d-arrays.pdf) | **Tablouri bidimensionale**<br>Parcurgeri · Împărțirea în zone · Simulări |
+| [07](07-2d-arrays/09-07-2d-arrays.pdf) | **Tablouri bidimensionale**<br>Parcurgeri · Diagonale și zone · Transformări |
 | [08](08-prefix-sums-difference-arrays/09-08-prefix-sums-difference-arrays.pdf) | **Sume parțiale și șmenul lui Mars**<br>Pe șiruri (1D) · Pe matrici (2D) |
 | [09](09-merging-two-pointers/09-09-merging-two-pointers.pdf) | **Interclasarea tablourilor \| Tehnica Two Pointers**<br>Operații cu mulțimi · Sliding Window |
 | [10](10-struct-stl/09-10-struct-stl.pdf) | **Tipuri de date non-omogene**<br>Tipul struct · Structuri de date din STL |

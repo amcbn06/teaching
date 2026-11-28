@@ -1,31 +1,45 @@
-﻿\documentclass{beamer}
-\usetheme{metropolis}
-\usepackage{../../../resources/themes/algolymp-classic}
+% ================================================================
+% O singură sursă, două PDF-uri (compilează fiecare de două ori):
+%
+%   La clasă (interactiv, soluția se dezvăluie pe bucăți):
+%     pdflatex -jobname=09-06-fibonacci-majority-kadane-interactive 09-06-fibonacci-majority-kadane.tex
+%
+%   Compact (toți pașii într-un singur slide, pentru elevi / README):
+%     pdflatex -jobname=09-06-fibonacci-majority-kadane "\PassOptionsToClass{handout}{beamer}\input{09-06-fibonacci-majority-kadane.tex}"
+% ================================================================
+\documentclass[9pt]{beamer}
+\usepackage{../../../resources/themes/algolymp-lesson}
 \usetikzlibrary{trees}
 
-\newcommand{\beginnote}[1]{%
-  \vfill
-  {\footnotesize\textcolor{gray}{\textit{$\triangleright$ #1 (vezi slide-ul \emph{Resurse})}}}%
-}
+% Mod interactiv: întrebarea apare prima, apoi soluția se dezvăluie pe bucăți
+% (\item<2->, \uncover<3->{...}, \begin{remarca}<4->{Concluzie}); hint-ul se
+% folosește doar unde elevii chiar trebuie împinși să se gândească.
+% Totul se afișează cumulativ: ce apare la pasul 2 rămâne vizibil după.
+\newenvironment<>{intrebare}{%
+  \begin{uncoverenv}#1%
+  \begin{block}{Întrebare}}{\end{block}\end{uncoverenv}}
+% Hint și remarcă: text inline cu etichetă colorată, fără cutie
+\newenvironment<>{hint}{%
+  \begin{uncoverenv}#1%
+  \par\textcolor{igMarine}{\textbf{Hint:}}\ }{\par\end{uncoverenv}}
+\newenvironment<>{remarca}[1]{%
+  \begin{uncoverenv}#2%
+  \par\smallskip\textcolor{igMarine}{\textbf{#1:}}\ }{\par\end{uncoverenv}}
 
-\title{Șirul lui Fibonacci | Algoritmi pe șiruri}
+% Celulă de tabel vizibilă de la pasul #1
+\newcommand{\at}[2]{\uncover<#1->{#2}}
+
+\title{Șirul lui Fibonacci \textbar\ Algoritmi pe șiruri}
 \subtitle{Elementul majoritar $\cdot$ Subsecvența de sumă maximă}
-\author{Andrei Mihai Ciobanu}
-\institute{Algolymp Summer School}
+\author[A. M. Ciobanu]{Andrei Mihai Ciobanu}
+\institute[Algolymp]{Algolymp Summer School}
 \date{}
-\titlegraphic{\includegraphics[width=4cm]{../../../resources/logos/algolymp.png}}
-\setbeamertemplate{frame footer}{Algolymp Summer School}
+\titlegraphic{\includegraphics[width=3cm]{../../../resources/logos/algolymp.png}}
 
-% ----------------------------------------------------------------
+% ================================================================
 \begin{document}
 
-\begin{frame}[shrink]
-  \titlepage
-\end{frame}
-
-\begin{frame}{Cuprins}
-  \tableofcontents
-\end{frame}
+\igtitleslide
 
 % ================================================================
 \section{Șirul lui Fibonacci}
@@ -36,8 +50,6 @@
       F[0] = 0, \quad F[1] = 1, \quad F[i] = F[i-1] + F[i-2] \text{ pentru } i \geq 2
     \]
   \end{block}
-
-  \smallskip
   \begin{center}
   \begin{tabular}{lccccccccc}
     \toprule
@@ -47,9 +59,11 @@
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
-  Fiecare termen e suma celor doi dinaintea lui. Întrebarea cheie: ca să calculăm $F[i]$, de ce informație avem \textbf{cu adevărat} nevoie?
+  Fiecare termen este suma celor doi dinaintea lui.
+  \begin{intrebare}<2->
+    Pentru a calcula $F[i]$, de ce informație este \textbf{cu adevărat} nevoie?
+  \end{intrebare}
+  \uncover<3->{Doar de ultimele două valori, $F[i-2]$ și $F[i-1]$; restul șirului nu mai este necesar.}
 \end{frame}
 
 \begin{frame}[fragile]{Varianta recursivă naivă}
@@ -61,76 +75,83 @@ long long fibonacci(int n) {
     return fibonacci(n - 1) + fibonacci(n - 2);
 }
   \end{lstlisting}
+  Codul reproduce exact formula.
+  \begin{intrebare}
+    De ce această variantă este foarte lentă?
+  \end{intrebare}
   \begin{itemize}
-    \item Codul arată exact ca formula, dar e \textbf{foarte lent}.
-    \item Problema: aceleași subprobleme se \textbf{recalculează de mai multe ori} \textemdash{} \lstinline|fibonacci(2)| e recalculat ori de câte ori e nevoie de el.
-    \item \lstinline|fibonacci(40)| face $\approx 330$ de milioane de apeluri; \lstinline|fibonacci(100)| nu se termină în timp rezonabil.
+    \item<2-> Aceleași subprobleme se \textbf{recalculează de mai multe ori}: \lstinline|fibonacci(2)| este recalculat ori de câte ori este nevoie de el
+    \item<3-> \lstinline|fibonacci(40)| face circa $330$ de milioane de apeluri, iar \lstinline|fibonacci(100)| nu se termină în timp rezonabil
   \end{itemize}
 \end{frame}
 
 \begin{frame}{Arborele de apeluri \textemdash{} fibonacci(3)}
+  \begin{intrebare}
+    Câte apeluri se fac pentru \lstinline|fibonacci(3)|?
+  \end{intrebare}
   \begin{center}
   \begin{tikzpicture}[
-    level distance=1.6cm,
-    level 1/.style={sibling distance=5.5cm},
-    level 2/.style={sibling distance=2.6cm},
+    level distance=1.3cm,
+    level 1/.style={sibling distance=5cm},
+    level 2/.style={sibling distance=2.4cm},
     edge from parent/.style={draw, ->},
-    every node/.style={draw, rounded corners=3pt, fill=gray!10,
-                        font=\small, inner sep=5pt, align=center}
+    every node/.style={draw=igNavy!60, rounded corners=3pt, fill=igBlue!8,
+                        font=\small, inner sep=4pt, align=center}
   ]
-  \node[fill=blue!15] {\texttt{fibonacci(3)}}
-    child { node[fill=blue!10] {\texttt{fibonacci(2)}}
-      child { node[fill=green!25] {\texttt{fibonacci(1)}\\\small$= 1$} }
-      child { node[fill=green!25] {\texttt{fibonacci(0)}\\\small$= 0$} }
+  \uncover<2->{\node[fill=igBlue!22] {\texttt{fibonacci(3)}}
+    child { node[fill=igBlue!14] {\texttt{fibonacci(2)}}
+      child { node[fill=igGreen!22] {\texttt{fibonacci(1)}\\\small$= 1$} }
+      child { node[fill=igGreen!22] {\texttt{fibonacci(0)}\\\small$= 0$} }
     }
-    child { node[fill=green!25] {\texttt{fibonacci(1)}\\\small$= 1$} };
+    child { node[fill=igGreen!22] {\texttt{fibonacci(1)}\\\small$= 1$} };}
   \end{tikzpicture}
   \end{center}
-  \smallskip
-  Fiecare nod non-terminal generează exact 2 apeluri recursive. Total: \textbf{5 apeluri} pentru $n = 3$.
+  \uncover<3->{Fiecare nod care nu este frunză generează exact 2 apeluri recursive. Total: \textbf{5 apeluri} pentru $n = 3$.}
 \end{frame}
 
 \begin{frame}{Arborele de apeluri \textemdash{} fibonacci(5)}
   \begin{center}
-  \resizebox{\linewidth}{!}{%
+  \resizebox{0.92\linewidth}{!}{%
   \begin{tikzpicture}[
-    level distance=1.3cm,
+    level distance=1.2cm,
     level 1/.style={sibling distance=7cm},
     level 2/.style={sibling distance=3.5cm},
     level 3/.style={sibling distance=1.7cm},
     edge from parent/.style={draw, ->, thin},
-    every node/.style={draw, rounded corners=3pt, font=\small,
+    every node/.style={draw=igNavy!60, rounded corners=3pt, font=\small,
                         inner sep=3pt, minimum width=1.5cm, align=center}
   ]
-  \node[fill=blue!20] {f(5)}
-    child { node[fill=orange!40] {f(4)}
-      child { node[fill=green!35] {f(3)}
-        child { node[fill=yellow!55] {f(2)}
-          child { node[fill=gray!20] {f(1)\\$=1$} }
-          child { node[fill=gray!20] {f(0)\\$=0$} }
+  \node[fill=igBlue!25] {f(5)}
+    child { node[fill=igOchre!35] {f(4)}
+      child { node[fill=igGreen!28] {f(3)}
+        child { node[fill=yellow!45] {f(2)}
+          child { node[fill=igSlate!18] {f(1)\\$=1$} }
+          child { node[fill=igSlate!18] {f(0)\\$=0$} }
         }
-        child { node[fill=gray!20] {f(1)\\$=1$} }
+        child { node[fill=igSlate!18] {f(1)\\$=1$} }
       }
-      child { node[fill=yellow!55] {f(2)}
-        child { node[fill=gray!20] {f(1)\\$=1$} }
-        child { node[fill=gray!20] {f(0)\\$=0$} }
+      child { node[fill=yellow!45] {f(2)}
+        child { node[fill=igSlate!18] {f(1)\\$=1$} }
+        child { node[fill=igSlate!18] {f(0)\\$=0$} }
       }
     }
-    child { node[fill=green!35] {f(3)}
-      child { node[fill=yellow!55] {f(2)}
-        child { node[fill=gray!20] {f(1)\\$=1$} }
-        child { node[fill=gray!20] {f(0)\\$=0$} }
+    child { node[fill=igGreen!28] {f(3)}
+      child { node[fill=yellow!45] {f(2)}
+        child { node[fill=igSlate!18] {f(1)\\$=1$} }
+        child { node[fill=igSlate!18] {f(0)\\$=0$} }
       }
-      child { node[fill=gray!20] {f(1)\\$=1$} }
+      child { node[fill=igSlate!18] {f(1)\\$=1$} }
     };
   \end{tikzpicture}
   }
   \end{center}
-  \vspace{-4pt}
-  Total: \textbf{15 apeluri}. Noduri de aceeași culoare = calcule repetate.
+  \begin{intrebare}
+    Care sunt calculele repetate?
+  \end{intrebare}
+  \uncover<2->{Total: \textbf{15 apeluri}. Nodurile de aceeași culoare sunt calcule repetate: $f(3)$ apare de două ori, $f(2)$ de trei ori.}
 \end{frame}
 
-\begin{frame}{Câte apeluri face fibonacci(n)?}
+\begin{frame}{Numărul de apeluri}
   \begin{center}
   \begin{tabular}{lcccccccccc}
     \toprule
@@ -141,18 +162,16 @@ long long fibonacci(int n) {
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
-  Observăm că numărul de apeluri pentru $n$ este exact $2 \cdot F[n+1] - 1$.
-
-  \smallskip
-  Numărul de apeluri crește \textbf{mult mai rapid} decât valorile Fibonacci $\rightarrow$ creștere exponențială.
+  \begin{intrebare}
+    Ce legătură există între numărul de apeluri pentru $n$ și valorile $F[i]$?
+  \end{intrebare}
+  \begin{remarca}<2->{Formulă}
+    Numărul de apeluri pentru $n$ este exact $2 \cdot F[n+1] - 1$. Crește \textbf{mult mai rapid} decât valorile Fibonacci: creștere exponențială.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}{Creștere exponențială și golden ratio ($\varphi$)}
-  Dacă împărțim numărul de apeluri de la $x$ la cel de la $x-1$:
-
-  \smallskip
+\begin{frame}{Creștere exponențială și numărul de aur ($\varphi$)}
+  Raportul dintre numărul de apeluri la pasul $x$ și cel de la pasul $x-1$:
   \begin{center}
   \begin{tabular}{cc}
     \toprule
@@ -166,34 +185,37 @@ long long fibonacci(int n) {
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
-  Raportul se apropie de $\varphi \approx 1{,}618\ldots$ \textemdash{} \textbf{golden ratio}. Cu cât $x$ e mai mare, cu atât raportul converge mai precis.
+  \begin{intrebare}<2->
+    Către ce valoare se apropie raportul?
+  \end{intrebare}
+  \uncover<3->{Către $\varphi \approx 1{,}618\ldots$, \textbf{numărul de aur}: cu cât $x$ este mai mare, cu atât raportul converge mai precis.}
 \end{frame}
 
-\begin{frame}{Fun fact: Numărul de aur și formula lui Binet}
+\begin{frame}{Fun fact: formula lui Binet}
   \begin{block}{Numărul de aur}
     \[
       \varphi = \frac{1 + \sqrt{5}}{2} \approx 1{,}618\ldots
     \]
   \end{block}
-
   \begin{block}{Formula lui Binet}
     \[
       F[n] = \frac{\varphi^n - \psi^n}{\sqrt{5}}, \quad \text{unde } \psi = \frac{1 - \sqrt{5}}{2} \approx -0{,}618
     \]
   \end{block}
-
   \begin{itemize}
-    \item Deoarece $|\psi| < 1$, pentru $n$ mare: $F[n] \approx \varphi^n / \sqrt{5}$
-    \item Asta explică de ce varianta recursivă naivă e $O(\varphi^n)$ \textemdash{} adică exponențială
-    \item $\varphi$ apare și în natură: frunze, petale, spiralele scoicilor
+    \item<2-> Deoarece $|\psi| < 1$, pentru $n$ mare: $F[n] \approx \varphi^n / \sqrt{5}$
+    \item<2-> Varianta recursivă naivă are deci complexitatea $O(\varphi^n)$, adică exponențială
+    \item<3-> $\varphi$ apare și în natură: frunze, petale, spiralele scoicilor
   \end{itemize}
 \end{frame}
 
 \begin{frame}[fragile]{Varianta iterativă}
-  Ca să calculăm $F[i]$, ne trebuie doar \textbf{ultimele două} valori: $F[i-2]$ și $F[i-1]$.
-  \begin{lstlisting}
+  Pentru $F[i]$ sunt necesare doar \textbf{ultimele două} valori: $F[i-2]$ și $F[i-1]$.
+  \begin{intrebare}
+    Cum se pot folosi doar două variabile pentru a parcurge șirul?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+    \begin{lstlisting}
 const long long MOD = 1000000007;
 
 long long fibonacci(int t) {
@@ -205,8 +227,12 @@ long long fibonacci(int t) {
     }
     return f0;
 }
-  \end{lstlisting}
-  După $i$ pași, \lstinline|f0| memorează $F[i]$ \textemdash{} de aceea, după $t$ pași, \lstinline|f0| este exact $F[t]$.
+    \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}
+    \item<3-> După $i$ pași, \lstinline|f0| memorează $F[i]$, deci după $t$ pași \lstinline|f0| este exact $F[t]$
+    \item<3-> Termenii cresc repede (a $93$-a valoare depășește deja \lstinline|long long|), de aceea cerințele cer restul la o constantă precum $10^9 + 7$
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Complexitate \textemdash{} Fibonacci}
@@ -220,88 +246,68 @@ long long fibonacci(int t) {
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
   \begin{block}{Bonus}
-    Dacă $t$ e extrem de mare (ex. $10^{18}$), există metode $O(\log t)$ prin \textbf{exponențiere matriceală} sau \textit{fast doubling}. Nu sunt necesare acum, dar ideea de înjumătățire va reapărea.
+    Dacă $t$ este extrem de mare (de exemplu $10^{18}$), există metode $O(\log t)$ prin \textbf{exponențiere matriceală} sau \textit{fast doubling}. Nu sunt necesare acum, dar ideea de înjumătățire apare și în căutarea binară.
   \end{block}
 \end{frame}
 
 % ================================================================
 \section{Elementul majoritar}
 
-\begin{frame}{Ce este un element majoritar?}
+\begin{frame}{Elementul majoritar \textemdash{} definiție}
   \begin{block}{Element majoritar strict}
     O valoare care apare de \textbf{mai mult de} $n/2$ ori într-un șir cu $n$ elemente.
   \end{block}
-
-  \smallskip
-  Exemplu: $v = [7, 2, 7, 7, 4]$ \textemdash{} valoarea $7$ apare de $3$ ori din $5$, deci este majoritar ($3 > 5/2$).
-
-  \smallskip
-  Contraexemplu: $v = [1, 1, 2, 2]$ \textemdash{} cele mai frecvente valori apar de $2$ ori, dar $2$ nu e mai mare decât $4/2$, deci \textbf{nu există} element majoritar.
-
-  \smallskip
-  \begin{block}{Atenție}
-    ``Cea mai frecventă valoare'' \textbf{nu} este același lucru cu ``element majoritar strict''.
-  \end{block}
+  \begin{intrebare}
+    Au aceste șiruri element majoritar? $v = [7, 2, 7, 7, 4]$ și $v = [1, 1, 2, 2]$
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> $v = [7, 2, 7, 7, 4]$: valoarea $7$ apare de $3$ ori din $5$, deci este majoritară ($3 > 5/2$)
+    \item<2-> $v = [1, 1, 2, 2]$: cele mai frecvente valori apar de $2$ ori, iar $2$ nu este mai mare decât $4/2$, deci \textbf{nu există} element majoritar
+  \end{itemize}
+  \begin{alertblock}{Atenție}
+    „Cea mai frecventă valoare” \textbf{nu} este același lucru cu „element majoritar strict”.
+  \end{alertblock}
 \end{frame}
 
-\begin{frame}{Povestea voturilor}
-  Imaginați-vă o alegere: $n$ votanți, fiecare votează un candidat. Un candidat câștigă dacă primește \textbf{mai mult de jumătate} din voturi \textemdash{} adică are \textbf{majoritate absolută}.
-
-  \smallskip
+\begin{frame}{Ideea de anulare}
+  Într-o alegere cu $n$ votanți, un candidat câștigă dacă primește \textbf{mai mult de jumătate} din voturi.
   \begin{block}{Regula de anulare}
     Oricare doi votanți care au votat candidați \textbf{diferiți} se anulează reciproc și ies amândoi din joc.
   \end{block}
-
-  \smallskip
+  \begin{intrebare}
+    Ce se întâmplă cu un candidat majoritar, dacă se anulează repetat perechi de voturi diferite?
+  \end{intrebare}
   \begin{itemize}
-    \item Dacă există un candidat majoritar, are prea mulți susținători pentru a fi anulat complet \textemdash{} vor rămâne mereu unii care l-au votat
-    \item Dacă \textbf{nu} există majoritar, e posibil ca toți să se anuleze
-    \item La final, candidatul rămas este un \textbf{candidat posibil} \textemdash{} nu neapărat câștigător, trebuie verificat!
+    \item<2-> Un candidat majoritar are prea mulți susținători pentru a fi anulat complet: vor rămâne mereu unii care l-au votat
+    \item<2-> Dacă \textbf{nu} există majoritar, este posibil ca toți să se anuleze
+    \item<2-> La final, candidatul rămas este un \textbf{candidat posibil}, nu neapărat câștigător
   \end{itemize}
+  \begin{remarca}<3->{Exemplu}
+    $v = [7, 2, 7, 7, 4]$: se șterg $7$ cu $2$, apoi $7$ cu $4$, rămâne $[7]$.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}{Traseu pas cu pas \textemdash{} $v = [7, 2, 7, 7, 4]$}
+  Reguli: \texttt{voturi}$=0$ $\Rightarrow$ candidat nou; $v[i] =$ \texttt{candidat} $\Rightarrow$ \texttt{voturi++}; altfel $\Rightarrow$ \texttt{voturi{-}{-}}.
   \begin{center}
   \begin{tabular}{cccc}
     \toprule
     $i$ & $v[i]$ & \texttt{candidat} & \texttt{voturi} \\
     \midrule
     \textemdash{} & \textemdash{} & \textemdash{} & 0 \\
-    0 & 7 & 7 & 1 \\
-    1 & 2 & 7 & 0 \\
-    2 & 7 & 7 & 1 \\
-    3 & 7 & 7 & 2 \\
-    4 & 4 & 7 & 1 \\
+    \at{2}{0} & \at{2}{7} & \at{2}{7} & \at{2}{1} \\
+    \at{3}{1} & \at{3}{2} & \at{3}{7} & \at{3}{0} \\
+    \at{4}{2} & \at{4}{7} & \at{4}{7} & \at{4}{1} \\
+    \at{5}{3} & \at{5}{7} & \at{5}{7} & \at{5}{2} \\
+    \at{6}{4} & \at{6}{4} & \at{6}{7} & \at{6}{1} \\
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
-  Reguli: \texttt{voturi}$=0$ $\Rightarrow$ candidat nou; $v[i] =$ \texttt{candidat} $\Rightarrow$ \texttt{voturi++}; altfel $\Rightarrow$ \texttt{voturi\textendash{}\textendash{}}.
-
-  \smallskip
-  Candidat final: \textbf{7}. Urmează pasul de verificare.
-\end{frame}
-
-\begin{frame}{Ideea de anulare}
-  Imaginăm că împerechem valori diferite și le ștergem pe rând:
-
-  \smallskip
-  $v = [7, 2, 7, 7, 4]$
-
-  \begin{itemize}
-    \item Ștergem $7$ cu $2$: rămâne $[7, 7, 4]$
-    \item Ștergem $7$ cu $4$: rămâne $[7]$
-  \end{itemize}
-
-  \smallskip
-  Dacă o valoare apare de mai mult de jumătate din numărul total de ori, ea \textbf{nu poate dispărea complet} \textemdash{} are prea mulți reprezentanți.
-
-  \smallskip
-  Algoritmul lui \textbf{Boyer-Moore} implementează exact această idee eficient, fără să memoreze efectiv perechile.
+  \begin{intrebare}<7->
+    Ce reprezintă \texttt{voturi} la final și este suficient candidatul $7$ pentru a afirma că este majoritar?
+  \end{intrebare}
+  \uncover<8->{\texttt{voturi} este balanța rămasă după anulări, nu frecvența reală. Candidatul final este $7$, dar urmează pasul de verificare.}
 \end{frame}
 
 \begin{frame}[fragile]{Algoritmul Boyer-Moore}
@@ -321,12 +327,18 @@ for (int i = 0; i < n; i++) {
     }
 }
   \end{lstlisting}
-  \lstinline|voturi| \textbf{nu} e frecvența reală, ci balanța rămasă după anulări. Codul de mai sus ne dă doar un \textbf{candidat}.
+  \begin{remarca}<2->{Atenție}
+    \lstinline|voturi| \textbf{nu} este frecvența reală, ci balanța rămasă după anulări. Codul de mai sus oferă doar un \textbf{candidat}.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile, shrink]{Pasul de verificare}
-  De ce e necesară verificarea? Pentru $v = [1, 2, 3, 4, 5]$, Boyer-Moore tot termină cu un candidat \textemdash{} dar nicio valoare nu apare de mai mult de jumătate din numărul de ori.
-  \begin{lstlisting}
+\begin{frame}[fragile]{Pasul de verificare}
+  \begin{intrebare}
+    De ce este necesară verificarea candidatului? Ce candidat găsește algoritmul pentru $v = [1, 2, 3, 4, 5]$?
+  \end{intrebare}
+  \uncover<2->{Termină tot cu un candidat (ultimul element, $5$), dar nicio valoare nu apare de mai mult de jumătate din numărul de ori.}
+  \begin{uncoverenv}<3->
+    \begin{lstlisting}
 int frecventa = 0;
 for (int i = 0; i < n; i++) {
     if (v[i] == candidat) {
@@ -339,11 +351,14 @@ if (frecventa > n / 2) {
 } else {
     cout << -1;
 }
-  \end{lstlisting}
-  \textbf{Cel mai frecvent bug:} uitarea pasului de verificare. Condiția este \textbf{strict} mai mare decât $n/2$.
+    \end{lstlisting}
+  \end{uncoverenv}
+  \begin{remarca}<4->{Cea mai frecventă greșeală}
+    Omiterea pasului de verificare. Condiția este \textbf{strict} mai mare decât $n/2$.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}{Complexitate \textemdash{} Element majoritar}
+\begin{frame}{Complexitate \textemdash{} elementul majoritar}
   \begin{center}
   \begin{tabular}{lll}
     \toprule
@@ -356,9 +371,14 @@ if (frecventa > n / 2) {
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
-  Mult mai rapid decât abordarea naivă (numărare pentru fiecare valoare distinctă, $O(n^2)$ în cel mai rău caz).
+  \begin{intrebare}<2->
+    Ce alte metode există pentru a găsi elementul majoritar și ce complexitate au?
+  \end{intrebare}
+  \begin{itemize}
+    \item<3-> Numărarea frecvenței fiecărei valori distincte: $O(n^2)$ în cel mai rău caz
+    \item<3-> Sortarea șirului: dacă există majoritar, acesta se află pe poziția $n/2$ ($O(n \log n)$)
+    \item<3-> Tablou de frecvențe, pentru valori mici: $O(n + k)$, cu $O(k)$ memorie
+  \end{itemize}
 \end{frame}
 
 % ================================================================
@@ -366,14 +386,13 @@ if (frecventa > n / 2) {
 
 \begin{frame}{Problema}
   \begin{block}{Cerință}
-    Dat un șir de $n$ numere întregi (pot fi și negative), determinați suma maximă a unei \textbf{subsecvențe contigue} (elemente consecutive).
+    Dat un șir de $n$ numere întregi (pot fi și negative), să se determine suma maximă a unei \textbf{subsecvențe contigue} (elemente consecutive).
   \end{block}
-
-  \smallskip
   Exemplu: $v = [-2, 1, -3, 4, -1, 2, 1, -5, 4]$
-
-  \smallskip
-  Subsecvența $[4, -1, 2, 1]$ are suma $6$ \textemdash{} aceasta este suma maximă posibilă.
+  \begin{intrebare}
+    Care este suma maximă și ce subsecvență o realizează?
+  \end{intrebare}
+  \uncover<2->{Subsecvența $[4, -1, 2, 1]$ are suma $6$, aceasta fiind suma maximă posibilă.}
 \end{frame}
 
 \begin{frame}[fragile]{Soluție naivă}
@@ -389,14 +408,22 @@ for (int i = 0; i < n; i++) {
 cout << maxim;
   \end{lstlisting}
   \begin{itemize}
-    \item Încercăm \textbf{toate} subsecvențele posibile, calculând suma fiecăreia
+    \item Se încearcă \textbf{toate} subsecvențele posibile, calculând suma fiecăreia
     \item Complexitate: $O(n^2)$ \textemdash{} prea lent pentru $n$ mare
   \end{itemize}
+  \begin{intrebare}<2->
+    Câte operații face soluția naivă pentru $n = 10^5$?
+  \end{intrebare}
+  \uncover<3->{Numărul de perechi $(i, j)$ este circa $\frac{n^2}{2} = 5 \cdot 10^9$, mult peste limita de aproximativ $10^8$ operații pe secundă. Este nevoie de o idee care parcurge șirul o singură dată.}
+  \beginnote{max \textemdash{} funcție din STL, întoarce cea mai mare dintre două valori}
 \end{frame}
 
 \begin{frame}[fragile]{Algoritmul lui Kadane}
-  Pentru fiecare poziție, întrebarea e: continuăm subsecvența anterioară sau începem una nouă de aici?
-  \begin{lstlisting}
+  \begin{intrebare}
+    La fiecare poziție, ce se poate face cu subsecvența anterioară: se continuă sau se începe una nouă din poziția curentă?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+    \begin{lstlisting}
 long long sumaCurenta = v[0];
 long long maxim = v[0];
 
@@ -405,11 +432,40 @@ for (int i = 1; i < n; i++) {
     maxim = max(maxim, sumaCurenta);
 }
 cout << maxim;
-  \end{lstlisting}
-  Dacă suma acumulată devine \textbf{mai mică} decât elementul curent, nu mai are sens s-o continuăm \textemdash{} pornim o subsecvență nouă.
+    \end{lstlisting}
+  \end{uncoverenv}
+  \begin{remarca}<3->{Idee}
+    \lstinline|sumaCurenta| este cea mai mare sumă a unei subsecvențe care se termină în poziția $i$. Dacă suma acumulată este mai mică decât elementul curent, nu mai are sens continuarea: se pornește o subsecvență nouă.
+  \end{remarca}
+  \beginnote{max \textemdash{} funcție din STL, întoarce cea mai mare dintre două valori}
 \end{frame}
 
-\begin{frame}{Complexitate \textemdash{} Subsecvența de sumă maximă}
+\begin{frame}{Kadane \textemdash{} traseu pas cu pas}
+  $v = [-2, 1, -3, 4, -1, 2, 1, -5, 4]$
+  \begin{center}
+  \begin{tabular}{cccc}
+    \toprule
+    $i$ & $v[i]$ & \texttt{sumaCurenta} & \texttt{maxim} \\
+    \midrule
+    0 & $-2$ & $-2$ & $-2$ \\
+    \at{2}{1} & \at{2}{$1$}  & \at{2}{$1$}  & \at{2}{$1$} \\
+    \at{3}{2} & \at{3}{$-3$} & \at{3}{$-2$} & \at{3}{$1$} \\
+    \at{4}{3} & \at{4}{$4$}  & \at{4}{$4$}  & \at{4}{$4$} \\
+    \at{5}{4} & \at{5}{$-1$} & \at{5}{$3$}  & \at{5}{$4$} \\
+    \at{6}{5} & \at{6}{$2$}  & \at{6}{$5$}  & \at{6}{$5$} \\
+    \at{7}{6} & \at{7}{$1$}  & \at{7}{$6$}  & \at{7}{$6$} \\
+    \at{8}{7} & \at{8}{$-5$} & \at{8}{$1$}  & \at{8}{$6$} \\
+    \at{9}{8} & \at{9}{$4$}  & \at{9}{$5$}  & \at{9}{$6$} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{intrebare}<10->
+    Ce rezultat dă algoritmul dacă toate elementele sunt negative?
+  \end{intrebare}
+  \uncover<11->{Cel mai mare element al șirului (o subsecvență nevidă): inițializarea cu \lstinline|v[0]| tratează corect acest caz.}
+\end{frame}
+
+\begin{frame}{Complexitate \textemdash{} subsecvența de sumă maximă}
   \begin{center}
   \begin{tabular}{lll}
     \toprule
@@ -420,6 +476,9 @@ cout << maxim;
     \bottomrule
   \end{tabular}
   \end{center}
+  \begin{remarca}<2->{Concluzie}
+    Kadane rezolvă problema printr-o singură parcurgere, cu două variabile.
+  \end{remarca}
 \end{frame}
 
 % ================================================================
@@ -431,72 +490,74 @@ cout << maxim;
     \toprule
     Temă & Timp & Spațiu \\
     \midrule
-    Fibonacci (iterativ)              & $O(t)$ & $O(1)$ \\
-    Element majoritar (Boyer-Moore)   & $O(n)$ & $O(1)$ \\
-    Subsecvența de sumă maximă (Kadane) & $O(n)$ & $O(1)$ \\
+    Fibonacci (iterativ)                  & $O(t)$ & $O(1)$ \\
+    Element majoritar (Boyer-Moore)       & $O(n)$ & $O(1)$ \\
+    Subsecvența de sumă maximă (Kadane)   & $O(n)$ & $O(1)$ \\
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
   \begin{itemize}
-    \item Fibonacci recursiv recalculează aceleași subprobleme \textemdash{} varianta iterativă rezolvă asta în $O(1)$ spațiu
+    \item Fibonacci recursiv recalculează aceleași subprobleme; varianta iterativă folosește $O(1)$ spațiu
     \item La elementul majoritar, un candidat găsit prin anulare \textbf{trebuie verificat}
-    \item La Kadane, decizia la fiecare pas: continuăm sau pornim din nou
+    \item La Kadane, decizia la fiecare pas: se continuă subsecvența sau se pornește una nouă
   \end{itemize}
 \end{frame}
 
-% ================================================================
-\section{Resurse}
-
-\begin{frame}{Resurse}
-  \begin{block}{Șirul lui Fibonacci}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://www.pbinfo.ro/articole/5537/sirul-lui-fibonacci}{\textbf{pbinfo.ro}} \textemdash{} Șirul lui Fibonacci (RO)
-      \item \href{https://infoas.ro/lectie/105/sirul-lui-fibonacci-in-c}{\textbf{infoas.ro}} \textemdash{} Șirul lui Fibonacci în C++ (RO)
-      \item \href{https://cp-algorithms.com/algebra/fibonacci-numbers.html}{\textbf{cp-algorithms.com}} \textemdash{} Fibonacci Numbers (EN, avansat)
-      \item \href{https://en.wikipedia.org/wiki/Fibonacci_sequence}{\textbf{wikipedia.org}} \textemdash{} Fibonacci sequence (EN)
-    \end{itemize}
+\begin{frame}{Probleme de antrenament}
+  \begin{block}{Ușoare}
+    \begin{enumerate}
+      \item \href{https://code.algolymp.com/problems/759}{\textbf{Fibonacci}}
+            \textcolor{gray}{(AlgoCode \#759)}
+      \item \href{https://code.algolymp.com/problems/4219}{\textbf{Majority Element}}
+            \textcolor{gray}{(AlgoCode \#4219)}
+    \end{enumerate}
   \end{block}
-  \vspace{-6pt}
-  \begin{block}{Elementul majoritar}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://infoarena.ro/problema-majoritatii-votului}{\textbf{infoarena.ro}} \textemdash{} Problema majorității votului (RO)
-      \item \href{https://tutoriale-pe.net/elementul-majoritar-elmaj/}{\textbf{tutoriale-pe.net}} \textemdash{} Elementul majoritar (RO)
-      \item \href{https://www.geeksforgeeks.org/theory-of-computation/boyer-moore-majority-voting-algorithm/}{\textbf{geeksforgeeks.org}} \textemdash{} Boyer\textendash{}Moore Majority Voting (EN)
-      \item \href{https://en.wikipedia.org/wiki/Boyer\%E2\%80\%93Moore_majority_vote_algorithm}{\textbf{wikipedia.org}} \textemdash{} Boyer\textendash{}Moore majority vote algorithm (EN)
-    \end{itemize}
+  \begin{block}{Medie}
+    \begin{enumerate}
+      \item \href{https://code.algolymp.com/problems/4362}{\textbf{Kadane Segment Report}}
+            \textcolor{gray}{(AlgoCode \#4362)}
+      \item \href{https://code.algolymp.com/problems/4232}{\textbf{Fibonacci Modulo Queries}}
+            \textcolor{gray}{(AlgoCode \#4232)}
+      \item \href{https://code.algolymp.com/problems/761}{\textbf{Generalized Fibonacci Terms}}
+            \textcolor{gray}{(AlgoCode \#761)}
+    \end{enumerate}
   \end{block}
-  \vspace{-6pt}
-  \begin{block}{Subsecvența de sumă maximă}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://www.pbinfo.ro/articole/32848/algoritmul-lui-kadane}{\textbf{pbinfo.ro}} \textemdash{} Algoritmul lui Kadane (RO)
-      \item \href{https://en.wikipedia.org/wiki/Maximum_subarray_problem}{\textbf{wikipedia.org}} \textemdash{} Maximum subarray problem (EN)
-    \end{itemize}
+  \begin{block}{Olimpiadă}
+    \begin{enumerate}
+      \item \href{https://code.algolymp.com/problems/226}{\textbf{avarcolaci}}
+            \textcolor{gray}{(AlgoCode \#226 · ONI 2014 XI-XII)}
+    \end{enumerate}
   \end{block}
 \end{frame}
 
-% ================================================================
-\section{Probleme de antrenament}
-
-\begin{frame}{Probleme de antrenament}
-  \begin{block}{Ușoare}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/759}{\textbf{Fibonacci \#255 \#759}} {\footnotesize\textcolor{gray}{(AlgoCode)}}
-      \item \href{https://code.algolymp.com/problems/4219}{\textbf{Majority Element \#4219}} {\footnotesize\textcolor{gray}{(AlgoCode)}}
-    \end{itemize}
+\begin{frame}{Resurse}
+  \begin{block}{Șirul lui Fibonacci}
+    \begin{enumerate}
+      \item \href{https://www.pbinfo.ro/articole/5537/sirul-lui-fibonacci}{\textbf{pbinfo.ro}}
+            \textemdash{} Șirul lui Fibonacci (RO)
+      \item \href{https://infoas.ro/lectie/105/sirul-lui-fibonacci-in-c}{\textbf{infoas.ro}}
+            \textemdash{} Șirul lui Fibonacci în C++ (RO)
+      \item \href{https://cp-algorithms.com/algebra/fibonacci-numbers.html}{\textbf{cp-algorithms.com}}
+            \textemdash{} Fibonacci Numbers (EN, avansat)
+    \end{enumerate}
   \end{block}
-  \vspace{-4pt}
-  \begin{block}{Medie}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/4362}{\textbf{Kadane Segment Report \#4362}} {\footnotesize\textcolor{gray}{(AlgoCode)}}
-    \end{itemize}
+  \begin{block}{Elementul majoritar}
+    \begin{enumerate}
+      \item \href{https://infoarena.ro/problema-majoritatii-votului}{\textbf{infoarena.ro}}
+            \textemdash{} Problema majorității votului (RO)
+      \item \href{https://tutoriale-pe.net/elementul-majoritar-elmaj/}{\textbf{tutoriale-pe.net}}
+            \textemdash{} Elementul majoritar (RO)
+      \item \href{https://en.wikipedia.org/wiki/Boyer\%E2\%80\%93Moore_majority_vote_algorithm}{\textbf{wikipedia.org}}
+            \textemdash{} Boyer\textendash{}Moore majority vote algorithm (EN)
+    \end{enumerate}
   \end{block}
-  \vspace{-4pt}
-  \begin{block}{Olimpiadă}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/226}{\textbf{avarcolaci}} {\footnotesize\textcolor{gray}{(ONI 2014, clasa XI\textendash{}XII)}}
-    \end{itemize}
+  \begin{block}{Subsecvența de sumă maximă}
+    \begin{enumerate}
+      \item \href{https://www.pbinfo.ro/articole/32848/algoritmul-lui-kadane}{\textbf{pbinfo.ro}}
+            \textemdash{} Algoritmul lui Kadane (RO)
+      \item \href{https://en.wikipedia.org/wiki/Maximum_subarray_problem}{\textbf{wikipedia.org}}
+            \textemdash{} Maximum subarray problem (EN)
+    \end{enumerate}
   \end{block}
 \end{frame}
 
