@@ -1,542 +1,437 @@
-﻿\documentclass{beamer}
-\usetheme{metropolis}
-\usepackage{../../../resources/themes/algolymp-classic}
-\usepackage{colortbl}
+% ================================================================
+% O singură sursă, două PDF-uri (compilează fiecare de două ori):
+%
+%   La clasă (interactiv, soluția se dezvăluie pe bucăți):
+%     pdflatex -jobname=09-08-prefix-sums-difference-arrays-interactive 09-08-prefix-sums-difference-arrays.tex
+%
+%   Compact (toți pașii într-un singur slide, pentru elevi / README):
+%     pdflatex -jobname=09-08-prefix-sums-difference-arrays "\PassOptionsToClass{handout}{beamer}\input{09-08-prefix-sums-difference-arrays.tex}"
+% ================================================================
+\documentclass[9pt]{beamer}
+\usepackage{../../../resources/themes/algolymp-lesson}
 \usetikzlibrary{matrix}
 
-\newcommand{\beginnote}[1]{%
-  \vfill
-  {\footnotesize\textcolor{gray}{\textit{$\triangleright$ #1 (vezi slide-ul \emph{Resurse})}}}%
+\lstset{basicstyle=\ttfamily\small, columns=fixed, keepspaces=true,
+        aboveskip=3pt, belowskip=3pt, xleftmargin=0.6em, xrightmargin=0.3em,
+        morekeywords=[2]{cin,cout,swap,max,min}, keywordstyle=[2]\color{igSlate}}
+
+% Mod interactiv: întrebarea apare prima, apoi soluția se dezvăluie pe bucăți
+% (\item<2->, \uncover<3->{...}, \begin{remarca}<4->{Concluzie}); hint-ul se
+% folosește doar unde elevii chiar trebuie împinși să se gândească.
+\newenvironment<>{intrebare}{%
+  \begin{uncoverenv}#1%
+  \begin{block}{Întrebare}}{\end{block}\end{uncoverenv}}
+\newenvironment<>{hint}{%
+  \begin{uncoverenv}#1%
+  \par\textcolor{igMarine}{\textbf{Hint:}}\ }{\par\end{uncoverenv}}
+\newenvironment<>{remarca}[1]{%
+  \begin{uncoverenv}#2%
+  \par\smallskip\textcolor{igMarine}{\textbf{#1:}}\ }{\par\end{uncoverenv}}
+
+% Matrice desenate cu TikZ: prima linie și prima coloană sunt indicii (hd),
+% celelalte celule sunt albastre; zonele se colorează cu stilurile de mai jos.
+\tikzset{
+  mx/.style={matrix of nodes, nodes in empty cells, ampersand replacement=\&,
+    nodes={minimum size=0.46cm, text width=0.46cm, inner sep=0pt, align=center,
+           font=\footnotesize, fill=igBlue!16, execute at begin node={\vphantom{0}}},
+    row 1/.style={nodes={hd}}, column 1/.style={nodes={hd}},
+    row sep=2pt, column sep=2pt},
+  mn/.style={mx, row 1/.style={nodes={}}, column 1/.style={nodes={}}}, % fără indici
+  hd/.style={fill=none, font=\footnotesize\bfseries, text=igOchre!80!black},
+  cg/.style={fill=gray!25},      % celulă neutilizată / zero
+  zt/.style={fill=igBlue!40},    % zona luată în calcul
+  zp/.style={fill=igGreen!45},   % valoare adăugată
+  zm/.style={fill=igOchre!55},   % valoare scăzută
+  zl/.style={fill=igSlate!28}
 }
 
-\title{Sume parțiale \textbar\ Șmenul lui Mars}
-\subtitle{Tablouri unidimensionale $\cdot$ Tablouri bidimensionale}
-\author{Andrei Mihai Ciobanu}
-\institute{Algolymp Summer School}
+\title{Sume parțiale și șmenul lui Mars}
+\subtitle{Pe șiruri (1D) $\cdot$ Pe matrici (2D)}
+\author[A. M. Ciobanu]{Andrei Mihai Ciobanu}
+\institute[Algolymp]{Algolymp Summer School}
 \date{}
-\titlegraphic{\includegraphics[width=4cm]{../../../resources/logos/algolymp.png}}
-\setbeamertemplate{frame footer}{Algolymp Summer School}
-
-% ----------------------------------------------------------------
-\begin{document}
-
-\begin{frame}[shrink]
-  \titlepage
-\end{frame}
-
-\begin{frame}{Cuprins}
-  \tableofcontents
-\end{frame}
+\titlegraphic{\includegraphics[width=3cm]{../../../resources/logos/algolymp.png}}
 
 % ================================================================
-\section{Sume parțiale pe vectori}
+\begin{document}
+
+\igtitleslide
+
+% ================================================================
+\section{Sume parțiale pe șiruri}
 
 \begin{frame}{Problema}
-  Avem un vector $a[1 \ldots n]$ și $Q$ interogări de tipul:
-  \begin{block}{Interogare}
-    Care este suma $a[l] + a[l+1] + \ldots + a[r]$?
-  \end{block}
-
-  \smallskip
-  \textbf{Soluție naivă}: parcurgem elementele din $[l, r]$ și le adunăm.
+  Avem un vector $a[1 \ldots n]$ și $Q$ interogări. Fiecare cere suma $a[l] + a[l+1] + \ldots + a[r]$.
+  \begin{intrebare}
+    Ce complexitate are răspunsul naiv, dacă adunăm elementele din $[l, r]$? Cât durează pentru $n = Q = 10^5$?
+  \end{intrebare}
   \begin{itemize}
-    \item O interogare costă $O(n)$ \textemdash{} $Q$ interogări costă $O(n \cdot Q)$
-    \item Pentru $n = Q = 10^5$: $10^{10}$ operații \textemdash{} prea lent!
+    \item<2-> O interogare costă $O(n)$, deci toate $Q$ costă $O(n \cdot Q)$
+    \item<2-> Pentru $n = Q = 10^5$ sunt $10^{10}$ operații \textemdash{} mult prea lent
   \end{itemize}
-
-  \smallskip
-  \textbf{Idee}: facem o precalculare în $O(n)$ care ne permite să răspundem la fiecare interogare în $O(1)$.
-
-  \begin{center}
-  \begin{tabular}{lcc}
-    \toprule
-    Abordare & Precalcul & Per interogare \\
-    \midrule
-    Naivă         & $O(1)$    & $O(n)$ \\
-    Sume parțiale & $O(n)$    & $O(1)$ \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
+  \begin{intrebare}<3->
+    Ce am putea calcula \emph{o singură dată}, înainte de interogări, ca fiecare răspuns să nu mai parcurgă elementele?
+  \end{intrebare}
+  \begin{hint}<4->
+    Gândiți-vă la suma primelor $i$ elemente, pentru fiecare $i$.
+  \end{hint}
 \end{frame}
 
-\begin{frame}{Ce stochează $S[i]$?}
-  Construim un vector auxiliar $S[0 \ldots n]$ cu proprietatea:
+\begin{frame}{Vectorul de sume parțiale}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    Construim $S[0 \ldots n]$, unde $S[i]$ este suma primelor $i$ elemente din $a$, iar $S[0] = 0$.
+    \begin{intrebare}
+      Pentru $a = [3, 1, 4, 1, 5, 9]$, ce valori are $S$? Cum se obține $S[i]$ din $S[i-1]$?
+    \end{intrebare}
+    \begin{itemize}
+      \item<2-> $S[i] = S[i-1] + a[i]$
+      \item<2-> $S[3] = 3 + 1 + 4 = 8$ și $S[3] = S[2] + a[3] = 4 + 4$
+    \end{itemize}
 
-  $S[i]$ = suma primelor $i$ elemente din $a$\quad ($S[0] = 0$ prin convenție)
-
-  \textbf{Exemplu} cu $a = [3,\ 1,\ 4,\ 1,\ 5,\ 9]$:
-
-  \begin{center}
-  \begin{tikzpicture}
-  \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-          nodes={minimum size=0.58cm, text width=0.58cm, inner sep=0pt,
-                 align=center, font=\footnotesize, execute at begin node={\vphantom{0}}},
-          row sep=2pt, column sep=2pt] {
-    |[font=\footnotesize\bfseries]| $i$
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 0
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 1
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 2
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 3
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 4
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 5
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 6 \\
-    |[font=\footnotesize\bfseries]| $a[i]$
-      \& |[fill=gray!15]| \textemdash{}
-      \& |[fill=blue!15]| 3 \& |[fill=blue!15]| 1
-      \& |[fill=blue!15]| 4 \& |[fill=blue!15]| 1
-      \& |[fill=blue!15]| 5 \& |[fill=blue!15]| 9 \\
-    |[font=\footnotesize\bfseries]| $S[i]$
-      \& |[fill=green!20]| 0
-      \& |[fill=green!20]| 3 \& |[fill=green!20]| 4
-      \& |[fill=green!20]| 8 \& |[fill=green!20]| 9
-      \& |[fill=green!20]| 14 \& |[fill=green!20]| 23 \\
-  };
-  \end{tikzpicture}
-  \end{center}
-
-  \smallskip
-  $S[3] = a[1]+a[2]+a[3] = 3+1+4 = 8$ \hfill
-  $S[5] = a[1]+\ldots+a[5] = 14$
-
-  \smallskip
-  \textbf{Construcție:} pornim cu $S[0]=0$, apoi $S[i] = S[i-1] + a[i]$
+    \column{0.48\textwidth}
+    \begin{center}
+    \begin{tikzpicture}
+    \matrix[mx, nodes={minimum size=0.5cm, text width=0.5cm}] (m) {
+      $i$    \& 0 \& 1 \& 2 \& 3 \& 4 \& 5 \& 6 \\
+      $a[i]$ \& |[cg]| \& 3 \& 1 \& 4 \& 1 \& 5 \& 9 \\
+      $S[i]$ \& \only<2->{0} \& \only<2->{3} \& \only<2->{4} \& \only<2->{8}
+             \& \only<2->{9} \& \only<2->{14} \& \only<2->{23} \\
+    };
+    \end{tikzpicture}
+    \end{center}
+  \end{columns}
 \end{frame}
 
-\begin{frame}[shrink]{Cum aflăm suma unui segment?}
-  \textbf{Interogare:} $\mathrm{sum}(l, r) = S[r] - S[l-1]$
-
-  \textbf{De ce funcționează?} Scriem explicit ce conține fiecare termen:
-  \begin{align*}
-    S[r]   &= a[1] + a[2] + \ldots + a[l-1] + a[l] + \ldots + a[r] \\
-    S[l-1] &= a[1] + a[2] + \ldots + a[l-1]
-  \end{align*}
-  \[
-    S[r] - S[l-1] = a[l] + a[l+1] + \ldots + a[r] \quad \checkmark
-  \]
-
-  \smallskip
-  \textbf{Exemplu}: $\mathrm{sum}(3, 5)$ pe $a = [3,1,4,1,5,9]$:
-
+\begin{frame}{Suma unui segment}
+  \begin{intrebare}
+    Cum obținem $a[3] + a[4] + a[5]$ folosind doar valori din $S$?
+  \end{intrebare}
   \begin{center}
   \begin{tikzpicture}
-  \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-          nodes={minimum size=0.55cm, text width=0.55cm, inner sep=0pt,
-                 align=center, font=\footnotesize, execute at begin node={\vphantom{0}}},
-          row sep=2pt, column sep=2pt] {
-    |[font=\footnotesize\bfseries]| $i$
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 0
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 1
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 2
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 3
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 4
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 5
-      \& |[font=\footnotesize\bfseries, text=orange!80!black]| 6 \\
-    |[font=\footnotesize\bfseries]| $a[i]$
-      \& |[fill=gray!15]| \textemdash{}
-      \& |[fill=blue!15]| 3 \& |[fill=blue!15]| 1
-      \& |[fill=orange!40]| 4 \& |[fill=orange!40]| 1 \& |[fill=orange!40]| 5
-      \& |[fill=blue!15]| 9 \\
-    |[font=\footnotesize\bfseries]| $S[i]$
-      \& |[fill=gray!15]| 0
-      \& |[fill=gray!15]| 3 \& |[fill=red!30]| 4
-      \& |[fill=blue!15]| 8 \& |[fill=blue!15]| 9 \& |[fill=red!30]| 14
-      \& |[fill=gray!15]| 23 \\
+  \matrix[mx, nodes={minimum size=0.5cm, text width=0.5cm}] (m) {
+    $i$    \& 0 \& 1 \& 2 \& 3 \& 4 \& 5 \& 6 \\
+    $a[i]$ \& |[cg]| \& 3 \& 1 \& 4 \& 1 \& 5 \& 9 \\
+    $S[i]$ \& 0 \& 3 \& 4 \& 8 \& 9 \& 14 \& 23 \\
   };
+  \only<2->{
+    \draw[thick, igOchre] (m-2-5.north west) rectangle (m-2-7.south east);
+    \draw[thick, igOchre] (m-3-3.north west) rectangle (m-3-3.south east);
+    \draw[thick, igOchre] (m-3-7.north west) rectangle (m-3-7.south east);}
   \end{tikzpicture}
   \end{center}
-
-  $\mathrm{sum}(3,5) = S[5] - S[2] = 14 - 4 = 10 \quad (4+1+5=10\ \checkmark)$
+  \begin{hint}<2->
+    $S[5]$ conține suma de la $a[1]$ până la $a[5]$. Ce parte din ea nu ne trebuie?
+  \end{hint}
+  \begin{itemize}
+    \item<3-> $S[5] = a[1] + a[2] + a[3] + a[4] + a[5]$ și $S[2] = a[1] + a[2]$
+    \item<3-> Deci $a[3] + a[4] + a[5] = S[5] - S[2] = 14 - 4 = 10$
+  \end{itemize}
+  \begin{remarca}<4->{Formula generală}
+    $\mathrm{sum}(l, r) = S[r] - S[l-1]$, în $O(1)$ pentru orice interogare. Cu $S[0] = 0$, formula funcționează și pentru $l = 1$.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile, shrink]{Implementare}
+\begin{frame}[fragile]{Implementare}
   \begin{lstlisting}
-const int nmax = 100000;
-int a[nmax + 1];
-long long S[nmax + 1];
+const int NMAX = 100000;
+int a[NMAX + 1];
+long long S[NMAX + 1]; // S[0] = 0 (global)
 int n, q, l, r;
 
 // precalcul: O(n)
-// S[0] = 0 automat (declarare globala)
-for (int i = 1; i <= n; i++) {
+for (int i = 1; i <= n; i++)
     S[i] = S[i - 1] + a[i];
-}
 
 // interogare sum(l, r): O(1)
 long long suma = S[r] - S[l - 1];
   \end{lstlisting}
-
+  \begin{intrebare}
+    De ce este $S$ de tip \texttt{long long}, deși $a$ este de tip \texttt{int}?
+  \end{intrebare}
   \begin{itemize}
-    \item \alert{Atenție la overflow!} Dacă $a[i]$ pot fi mari, $S[i]$ poate depăși \texttt{int}
+    \item<2-> Suma a $10^5$ numere de ordinul $10^9$ ajunge la $10^{14}$ și depășește \texttt{int}
+    \item<2-> Precalcul $O(n)$ plus $O(1)$ pe interogare dă $O(n + Q)$ în total
   \end{itemize}
 \end{frame}
 
 % ================================================================
 \section{Sume parțiale pe matrici}
 
-\begin{frame}{De la 1D la 2D}
-  Aceeași idee, extinsă la matrici; definim:
+\begin{frame}{De la șiruri la matrici}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    Pentru o matrice $a$, definim $S[i][j]$ ca suma tuturor elementelor din submatricea cu colțul stânga-sus în $(1,1)$ și colțul dreapta-jos în $(i,j)$.
+    \begin{intrebare}
+      Pentru matricea din stânga, cât este $S[2][3]$?
+    \end{intrebare}
+    \uncover<2->{$S[2][3] = 1+2+3+4+5+6 = 21$}
 
-  $S[i][j]$ = suma tuturor elementelor din submatricea cu colțul stânga-sus la $(1,1)$ și colțul dreapta-jos la $(i,j)$
-
-  \vfill
-
-  \begin{columns}[c]
-    \column{0.50\textwidth}
+    \column{0.44\textwidth}
     \begin{center}
-    \textbf{Matricea $a$:}
-
-    \smallskip
     \begin{tikzpicture}
-    \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-            nodes={minimum size=0.75cm, text width=0.75cm, inner sep=0pt,
-                   align=center, font=\small, execute at begin node={\vphantom{0}}},
-            row sep=2pt, column sep=2pt] {
-      |[fill=blue!20]| 1 \& |[fill=blue!20]| 2 \& |[fill=blue!20]| 3 \\
-      |[fill=blue!20]| 4 \& |[fill=blue!20]| 5 \& |[fill=blue!20]| 6 \\
-      |[fill=blue!20]| 7 \& |[fill=blue!20]| 8 \& |[fill=blue!20]| 9 \\
+    \matrix[mx, nodes={minimum size=0.52cm, text width=0.52cm}] (m) {
+      {} \& 1 \& 2 \& 3 \\
+      1 \& 1 \& 2 \& 3 \\
+      2 \& 4 \& 5 \& 6 \\
+      3 \& 7 \& 8 \& 9 \\
     };
-    \end{tikzpicture}
-    \end{center}
-
-    \column{0.50\textwidth}
-    \begin{center}
-    \textbf{Matricea $S$:}
-
-    \smallskip
-    \begin{tikzpicture}
-    \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-            nodes={minimum size=0.75cm, text width=0.75cm, inner sep=0pt,
-                   align=center, font=\small, execute at begin node={\vphantom{0}}},
-            row sep=2pt, column sep=2pt] {
-      |[fill=green!20]| 1 \& |[fill=green!20]| 3 \& |[fill=green!20]| 6 \\
-      |[fill=green!20]| 5 \& |[fill=green!20]| 12 \& |[fill=green!20]| 21 \\
-      |[fill=green!20]| 12 \& |[fill=green!20]| 27 \& |[fill=green!20]| 45 \\
-    };
+    \only<2->{\fill[igOchre!35] (m-2-2.north west) rectangle (m-3-4.south east);
+              \node[font=\footnotesize] at (m-2-2) {1};
+              \node[font=\footnotesize] at (m-2-3) {2};
+              \node[font=\footnotesize] at (m-2-4) {3};
+              \node[font=\footnotesize] at (m-3-2) {4};
+              \node[font=\footnotesize] at (m-3-3) {5};
+              \node[font=\footnotesize] at (m-3-4) {6};}
     \end{tikzpicture}
     \end{center}
   \end{columns}
-
-  \vfill
-
-  \begin{center}
-    $S[2][3] = 1+2+3+4+5+6 = 21$ \qquad $S[3][3] = 1+2+\ldots+9 = 45$
-  \end{center}
 \end{frame}
 
-\begin{frame}[shrink]{Construcție}
-  Calculăm $S$ rând cu rând, coloană cu coloană. La momentul calculului lui $S[i][j]$, valorile de deasupra și din stânga sunt deja cunoscute:
+\begin{frame}{Construcția lui $S$}
+  \begin{columns}[T]
+    \column{0.55\textwidth}
+    Calculăm $S$ linie cu linie, de sus în jos. Când ajungem la $S[i][j]$, sunt deja calculate $S[i{-}1][j]$, $S[i][j{-}1]$ și $S[i{-}1][j{-}1]$.
+    \begin{intrebare}
+      Cum combinăm aceste trei valori și $a[i][j]$ ca să obținem $S[i][j]$?
+    \end{intrebare}
+    \begin{itemize}
+      \item<2-> $S[i{-}1][j] + S[i][j{-}1]$ acoperă zona de deasupra și zona din stânga
+      \item<3-> Zona comună, $S[i{-}1][j{-}1]$, e numărată de două ori, deci o scădem
+      \item<4-> Adăugăm celula curentă $a[i][j]$
+    \end{itemize}
 
-  \smallskip
-  \textbf{Ce avem calculat în jurul lui $S[i][j]$?}
-  \begin{itemize}
-    \item $S[i{-}1][j]$ \textemdash{} suma dreptunghiului de deasupra
-    \item $S[i][j{-}1]$ \textemdash{} suma dreptunghiului din stânga
-    \item $S[i{-}1][j{-}1]$ \textemdash{} suma dreptunghiului din colțul stânga-sus
-  \end{itemize}
-
-  \smallskip
-  \textbf{Cum calculăm $S[i][j]$?}
-  \begin{itemize}
-    \item Adunăm $S[i{-}1][j]$ și $S[i][j{-}1]$ \textemdash{} zona deasupra + zona din stânga
-    \item $S[i{-}1][j{-}1]$ a fost adăugat de două ori $\Rightarrow$ îl scădem
-    \item Adăugăm $a[i][j]$ \textemdash{} celula curentă
-  \end{itemize}
-
-  \[S[i][j] = S[i{-}1][j] + S[i][j{-}1] - S[i{-}1][j{-}1] + a[i][j]\]
+    \column{0.40\textwidth}
+    \begin{center}
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.6cm, text width=0.6cm}] (m) {
+      |[zl]| \& |[zl]| \& |[zt]| \\
+      |[zl]| \& |[zl]| \& |[zt]| \\
+      |[zp]| \& |[zp]| \& |[cg]| \\
+    };
+    \node[font=\footnotesize] at (m-3-3) {$a[i][j]$};
+    \end{tikzpicture}
+    \end{center}
+    {\footnotesize Celula curentă este jos, în dreapta.}
+  \end{columns}
+  \begin{remarca}<4->{Formula}
+    $S[i][j] = S[i{-}1][j] + S[i][j{-}1] - S[i{-}1][j{-}1] + a[i][j]$
+  \end{remarca}
 \end{frame}
 
 \begin{frame}{De ce funcționează formula?}
-  Exemplu: calculul lui $S[3][3]$ pe o matrice $3\times3$. Numerele arată de câte ori a fost adăugată fiecare celulă:
-
+  Pentru $S[3][3]$ pe o matrice $3 \times 3$, numărăm de câte ori intră fiecare celulă în sumă, cumulat după fiecare pas:
   \smallskip
-  \begin{columns}[c]
-    \column{0.25\textwidth}
+  \begin{columns}[T]
+    \column{0.24\textwidth}
     \centering
-    {\footnotesize $+S[2][3]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.52]
-      \fill[blue!25] (0,1) rectangle (3,3);
-      \fill[gray!15] (0,0) rectangle (3,1);
-      \draw[gray!50, very thin] (0,0) grid (3,3);
-      \draw[thick] (0,0) rectangle (3,3);
-      \node[font=\scriptsize] at (0.5,2.5) {1}; \node[font=\scriptsize] at (1.5,2.5) {1}; \node[font=\scriptsize] at (2.5,2.5) {1};
-      \node[font=\scriptsize] at (0.5,1.5) {1}; \node[font=\scriptsize] at (1.5,1.5) {1}; \node[font=\scriptsize] at (2.5,1.5) {1};
-      \node[font=\scriptsize,text=gray!60] at (0.5,0.5) {0}; \node[font=\scriptsize,text=gray!60] at (1.5,0.5) {0}; \node[font=\scriptsize,text=gray!60] at (2.5,0.5) {0};
+    {\footnotesize $S[2][3]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+    };
     \end{tikzpicture}
-    \end{center}
 
-    \column{0.25\textwidth}
-    \centering
-    {\footnotesize $+S[3][2]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.52]
-      \fill[blue!50] (0,1) rectangle (2,3);
-      \fill[blue!25] (2,1) rectangle (3,3);
-      \fill[blue!25] (0,0) rectangle (2,1);
-      \fill[gray!15] (2,0) rectangle (3,1);
-      \draw[gray!50, very thin] (0,0) grid (3,3);
-      \draw[thick] (0,0) rectangle (3,3);
-      \node[font=\scriptsize] at (0.5,2.5) {2}; \node[font=\scriptsize] at (1.5,2.5) {2}; \node[font=\scriptsize] at (2.5,2.5) {1};
-      \node[font=\scriptsize] at (0.5,1.5) {2}; \node[font=\scriptsize] at (1.5,1.5) {2}; \node[font=\scriptsize] at (2.5,1.5) {1};
-      \node[font=\scriptsize] at (0.5,0.5) {1}; \node[font=\scriptsize] at (1.5,0.5) {1}; \node[font=\scriptsize,text=gray!60] at (2.5,0.5) {0};
-    \end{tikzpicture}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<2->{\centering
+    {\footnotesize $+\,S[3][2]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+    };
+    \end{tikzpicture}}
 
-    \column{0.25\textwidth}
-    \centering
-    {\footnotesize $-S[2][2]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.52]
-      \fill[blue!25] (0,0) rectangle (3,3);
-      \fill[gray!15] (2,0) rectangle (3,1);
-      \draw[gray!50, very thin] (0,0) grid (3,3);
-      \draw[thick] (0,0) rectangle (3,3);
-      \node[font=\scriptsize] at (0.5,2.5) {1}; \node[font=\scriptsize] at (1.5,2.5) {1}; \node[font=\scriptsize] at (2.5,2.5) {1};
-      \node[font=\scriptsize] at (0.5,1.5) {1}; \node[font=\scriptsize] at (1.5,1.5) {1}; \node[font=\scriptsize] at (2.5,1.5) {1};
-      \node[font=\scriptsize] at (0.5,0.5) {1}; \node[font=\scriptsize] at (1.5,0.5) {1}; \node[font=\scriptsize,text=gray!60] at (2.5,0.5) {0};
-    \end{tikzpicture}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<3->{\centering
+    {\footnotesize $-\,S[2][2]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+    };
+    \end{tikzpicture}}
 
-    \column{0.25\textwidth}
-    \centering
-    {\footnotesize $+a[3][3]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.52]
-      \fill[blue!25] (0,0) rectangle (3,3);
-      \fill[green!40] (2,0) rectangle (3,1);
-      \draw[gray!50, very thin] (0,0) grid (3,3);
-      \draw[thick] (0,0) rectangle (3,3);
-      \node[font=\scriptsize] at (0.5,2.5) {1}; \node[font=\scriptsize] at (1.5,2.5) {1}; \node[font=\scriptsize] at (2.5,2.5) {1};
-      \node[font=\scriptsize] at (0.5,1.5) {1}; \node[font=\scriptsize] at (1.5,1.5) {1}; \node[font=\scriptsize] at (2.5,1.5) {1};
-      \node[font=\scriptsize] at (0.5,0.5) {1}; \node[font=\scriptsize] at (1.5,0.5) {1}; \node[font=\scriptsize] at (2.5,0.5) {1};
-    \end{tikzpicture}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<4->{\centering
+    {\footnotesize $+\,a[3][3]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zp]| 1 \\
+    };
+    \end{tikzpicture}}
   \end{columns}
-
-  \vfill
-  \begin{center}
-    \small Fiecare celulă apare exact o dată $\Rightarrow$ $S[3][3]$ = suma celor 9 elemente \checkmark
-  \end{center}
+  \begin{intrebare}<2->
+    Ultima linie și ultima coloană lipsesc din $S[2][3]$. Ce valoare ajunge să aibă fiecare celulă după ce adunăm $S[3][2]$, scădem $S[2][2]$ și adăugăm $a[3][3]$?
+  \end{intrebare}
+  \begin{remarca}<5->{Concluzie}
+    Fiecare celulă ajunge să fie numărată exact o dată, deci $S[3][3]$ este suma celor 9 elemente.  Scăderea lui $S[2][2]$ readuce la $1$ celulele numărate de două ori.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[shrink]{Interogarea}
-  Vrem suma elementelor din submatricea cu colțul stânga-sus $(r_1,c_1)$ și dreapta-jos $(r_2,c_2)$:
-
-  \smallskip
-  \textbf{Cum?} Construim răspunsul din valorile lui $S$ deja calculate:
+\begin{frame}{Suma unei submatrici}
+  Vrem suma elementelor din submatricea cu colțul stânga-sus $(r_1, c_1)$ și colțul dreapta-jos $(r_2, c_2)$.
+  \begin{intrebare}
+    Pornim de la $S[r_2][c_2]$, care conține tot de la $(1,1)$ la $(r_2, c_2)$. Ce trebuie eliminat?
+  \end{intrebare}
   \begin{itemize}
-    \item Pornim cu $S[r_2][c_2]$ \textemdash{} include tot de la $(1,1)$ la $(r_2,c_2)$
-    \item Scădem $S[r_1{-}1][c_2]$ \textemdash{} eliminăm banda de deasupra zonei dorite
-    \item Scădem $S[r_2][c_1{-}1]$ \textemdash{} eliminăm banda din stânga zonei dorite
-    \item Adunăm $S[r_1{-}1][c_1{-}1]$ \textemdash{} colțul stânga-sus a fost scăzut de două ori, îl readăugăm
+    \item<2-> Banda de deasupra zonei dorite: $-\,S[r_1{-}1][c_2]$
+    \item<2-> Banda din stânga zonei dorite: $-\,S[r_2][c_1{-}1]$
+    \item<3-> Colțul stânga-sus a fost scăzut de două ori, deci îl adăugăm la loc: $+\,S[r_1{-}1][c_1{-}1]$
   \end{itemize}
-
-  \begin{align*}
-    \mathrm{sum}(r_1,c_1,r_2,c_2) = {}&S[r_2][c_2] - S[r_1{-}1][c_2]\\
-    &- S[r_2][c_1{-}1] + S[r_1{-}1][c_1{-}1]
-  \end{align*}
+  \begin{remarca}<4->{Formula}
+    $\mathrm{sum} = S[r_2][c_2] - S[r_1{-}1][c_2] - S[r_2][c_1{-}1] + S[r_1{-}1][c_1{-}1]$, în $O(1)$.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}{De ce funcționează interogarea?}
-  Exemplu: suma submatricei $(2,2)\ldots(4,4)$ pe o matrice $4\times4$:
-
+  Pentru submatricea $(2,2)$--$(4,4)$ dintr-o matrice $4 \times 4$, numărăm de câte ori intră fiecare celulă, cumulat după fiecare pas:
   \smallskip
-  \begin{columns}[c]
-    \column{0.25\textwidth}
+  \begin{columns}[T]
+    \column{0.24\textwidth}
     \centering
-    {\footnotesize $+S[4][4]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.44]
-      \fill[blue!25] (0,0) rectangle (4,4);
-      \draw[gray!50, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \foreach \r in {0,1,2,3} {
-        \foreach \c in {0,1,2,3} {
-          \node[font=\scriptsize] at (\c+0.5,\r+0.5) {1};
-        }
-      }
+    {\footnotesize $S[4][4]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+    };
     \end{tikzpicture}
-    \end{center}
 
-    \column{0.25\textwidth}
-    \centering
-    {\footnotesize $-S[1][4]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.44]
-      \fill[blue!25] (0,0) rectangle (4,3);
-      \fill[gray!15] (0,3) rectangle (4,4);
-      \draw[gray!50, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \foreach \c in {0,1,2,3} {
-        \node[font=\scriptsize,text=gray!70] at (\c+0.5,3.5) {0};
-      }
-      \foreach \r in {0,1,2} {
-        \foreach \c in {0,1,2,3} {
-          \node[font=\scriptsize] at (\c+0.5,\r+0.5) {1};
-        }
-      }
-    \end{tikzpicture}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<2->{\centering
+    {\footnotesize $-\,S[1][4]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+    };
+    \end{tikzpicture}}
 
-    \column{0.25\textwidth}
-    \centering
-    {\footnotesize $-S[4][1]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.44]
-      \fill[gray!15] (0,0) rectangle (4,4);
-      \fill[blue!25] (1,0) rectangle (4,3);
-      \fill[red!30]  (0,3) rectangle (1,4);
-      \draw[gray!50, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \node[font=\scriptsize,text=red!70!black] at (0.5,3.5) {$-1$};
-      \foreach \c in {1,2,3} { \node[font=\scriptsize,text=gray!70] at (\c+0.5,3.5) {0}; }
-      \foreach \r in {0,1,2} { \node[font=\scriptsize,text=gray!70] at (0.5,\r+0.5) {0}; }
-      \foreach \r in {0,1,2} {
-        \foreach \c in {1,2,3} {
-          \node[font=\scriptsize] at (\c+0.5,\r+0.5) {1};
-        }
-      }
-    \end{tikzpicture}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<3->{\centering
+    {\footnotesize $-\,S[4][1]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[zm]| $-1$ \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+    };
+    \end{tikzpicture}}
 
-    \column{0.25\textwidth}
-    \centering
-    {\footnotesize $+S[1][1]$}
-    \begin{center}
-    \begin{tikzpicture}[scale=0.44]
-      \fill[gray!15] (0,0) rectangle (4,4);
-      \fill[blue!25] (1,0) rectangle (4,3);
-      \draw[gray!50, very thin] (0,0) grid (4,4);
-      \draw[thick, orange!70!black, line width=1.2pt] (1,0) rectangle (4,3);
-      \draw[thick] (0,0) rectangle (4,4);
-      \foreach \c in {0,1,2,3} { \node[font=\scriptsize,text=gray!70] at (\c+0.5,3.5) {0}; }
-      \foreach \r in {0,1,2} { \node[font=\scriptsize,text=gray!70] at (0.5,\r+0.5) {0}; }
-      \foreach \r in {0,1,2} {
-        \foreach \c in {1,2,3} {
-          \node[font=\scriptsize] at (\c+0.5,\r+0.5) {1};
-        }
-      }
-    \end{tikzpicture}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<4->{\centering
+    {\footnotesize $+\,S[1][1]$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+    };
+    \end{tikzpicture}}
   \end{columns}
-
-  \vfill
-  \begin{center}
-    \small Zona $(2,2)\ldots(4,4)$ — toate celulele cu valoarea 1 $\Rightarrow$ suma corectă \checkmark
-  \end{center}
-\end{frame}
-
-\begin{frame}[fragile, shrink]{Implementare}
-  \begin{lstlisting}
-const int nmax = 1000;
-int a[nmax + 1][nmax + 1];
-long long S[nmax + 1][nmax + 1];
-
-// precalculare: O(n * m)
-for (int i = 1; i <= n; i++) {
-    for (int j = 1; j <= m; j++) {
-        S[i][j] = S[i - 1][j] + S[i][j - 1]
-                  - S[i-1][j-1] + a[i][j];
-    }
-}
-
-// interogare (r1,c1)..(r2,c2): O(1)
-long long suma = S[r2][c2] - S[r1 - 1][c2]
-                 - S[r2][c1 - 1] + S[r1 - 1][c1 - 1];
-  \end{lstlisting}
-
-  \begin{itemize}
-    \item \alert{Atenție:} de cele mai multe ori suma valorilor matricii poate deveni foarte mare, în consecință declarăm $S$ ca \texttt{long long}
-  \end{itemize}
-\end{frame}
-
-% ================================================================
-\section{Șmenul lui Mars pe vector}
-
-\begin{frame}[shrink]{Problema}
-  Avem un vector $a[1 \ldots n]$ și $Q$ operații:
-  \begin{block}{Update}
-    Adaugă valoarea $v$ la toate elementele $a[l], \ldots, a[r]$
-  \end{block}
-
-  \smallskip
-  \begin{itemize}
-    \item \textbf{Soluție naivă}: parcurgem $[l, r]$ și adăugăm $v$ \textemdash{} $O(n)$ per update
-    \item \textbf{Șmenul lui Mars}: fiecare update în $O(1)$, reconstituire finală în $O(n)$
-  \end{itemize}
-
-  \smallskip
-  \begin{center}
-  \begin{tabular}{lcc}
-    \toprule
-    Tehnică & Update pe interval & Citire element \\
-    \midrule
-    Naiv & $O(n)$ & $O(1)$ \\
-    Șmenul lui Mars & $O(1)$ & $O(n)$ reconstituire \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \medskip
-  Optim când facem \textbf{toate update-urile mai întâi}, apoi citim rezultatul.
-\end{frame}
-
-\begin{frame}{Vectorul de diferențe}
-  \begin{block}{Definiție}
-    $D[i] = a[i] - a[i-1]$, cu $a[0] = 0$
-  \end{block}
-
-  \textbf{Update $[l, r]$ cu $+v$:} doar două operații!
-  \begin{itemize}
-    \item $D[l] \mathrel{+}= v$
-    \item $D[r+1] \mathrel{-}= v$
-  \end{itemize}
-
-  \smallskip
-  \textbf{Exemplu:} adăugăm $+3$ pe $[2, 4]$ în $a = [0,0,0,0,0]$:
-
-  \begin{center}
-  \begin{tikzpicture}
-  \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-          nodes={minimum size=0.55cm, text width=0.55cm, inner sep=0pt,
-                 align=center, font=\footnotesize, execute at begin node={\vphantom{0}}},
-          row sep=2pt, column sep=2pt] {
-    {} \& |[font=\footnotesize\bfseries, text=orange!80!black]| 1
-       \& |[font=\footnotesize\bfseries, text=orange!80!black]| 2
-       \& |[font=\footnotesize\bfseries, text=orange!80!black]| 3
-       \& |[font=\footnotesize\bfseries, text=orange!80!black]| 4
-       \& |[font=\footnotesize\bfseries, text=orange!80!black]| 5 \\
-    |[font=\footnotesize\bfseries]| $D$
-       \& |[fill=blue!15]| 0 \& |[fill=green!50]| $+3$
-       \& |[fill=blue!15]| 0 \& |[fill=blue!15]| 0 \& |[fill=red!40]| $-3$ \\
-    |[font=\footnotesize\bfseries]| $a$
-       \& |[fill=blue!15]| 0 \& |[fill=green!25]| 3
-       \& |[fill=green!25]| 3 \& |[fill=green!25]| 3 \& |[fill=blue!15]| 0 \\
-  };
-  \end{tikzpicture}
-  \end{center}
-
-  \textbf{Observație:} $D$ e vectorul de diferențe al lui $a$ $\Longleftrightarrow$ prin sume parțiale pe $D$ obținem $a$
+  \begin{intrebare}<2->
+    După fiecare pas, ce valoare are celula $(1,1)$? Ce se întâmplă cu zona dorită?
+  \end{intrebare}
+  \begin{remarca}<5->{Concluzie}
+    Celula $(1,1)$ ajunge la $1 - 1 - 1 + 1 = 0$, iar zona dorită rămâne cu $1$ peste tot, deci suma este cea corectă. Ultimul tabel este rezultatul final.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}[fragile]{Implementare}
   \begin{lstlisting}
-const int nmax = 100000;
-int D[nmax + 2]; // vectorul de diferente
-int n, q;
+const int NMAX = 1000;
+int a[NMAX + 1][NMAX + 1];
+long long S[NMAX + 1][NMAX + 1];
 
-// update [l, r] cu +v: O(1)
+// precalcul: O(n * m)
+for (int i = 1; i <= n; i++)
+    for (int j = 1; j <= m; j++)
+        S[i][j] = S[i - 1][j] + S[i][j - 1]
+                  - S[i - 1][j - 1] + a[i][j];
+
+// interogare (r1, c1)..(r2, c2): O(1)
+long long suma = S[r2][c2] - S[r1 - 1][c2]
+                 - S[r2][c1 - 1] + S[r1 - 1][c1 - 1];
+  \end{lstlisting}
+  \begin{intrebare}
+    Câtă memorie ocupă $a$ și $S$ pentru $n = m = 1000$?
+  \end{intrebare}
+  \uncover<2->{$a$ are $10^6$ \texttt{int}-uri ($\approx$ 4~MB), iar $S$ are $10^6$ \texttt{long long} ($\approx$ 8~MB). Dacă valorile sunt mici, putem calcula sumele direct în $S$ și renunța la $a$.}
+\end{frame}
+
+% ================================================================
+\section{Șmenul lui Mars pe șiruri}
+
+\begin{frame}{Problema}
+  Avem un vector $a[1 \ldots n]$, inițial cu zerouri, și $Q$ operații. Fiecare operație adaugă valoarea $v$ la toate elementele $a[l], \ldots, a[r]$. La final trebuie afișat vectorul.
+  \begin{intrebare}
+    Cât costă fiecare operație dacă parcurgem intervalul $[l, r]$? Se poate face ceva mai rapid, știind că citim vectorul o singură dată, la final?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Parcurgerea costă $O(n)$ pe operație, deci $O(n \cdot Q)$ în total
+    \item<2-> Șmenul lui Mars face fiecare operație în $O(1)$ și reface vectorul la final în $O(n)$
+  \end{itemize}
+  \begin{hint}<3->
+    Dacă păstrăm doar \emph{diferențele} dintre elementele vecine, câte dintre ele se schimbă la o operație?
+  \end{hint}
+\end{frame}
+
+\begin{frame}{Vectorul de diferențe}
+  Definim $D[i] = a[i] - a[i-1]$, cu $a[0] = 0$. Adăugăm $+3$ pe intervalul $[2, 4]$ într-un vector de $5$ zerouri.
+  \begin{intrebare}
+    Care valori din $D$ se schimbă și cu cât?
+  \end{intrebare}
+  \begin{center}
+  \begin{tikzpicture}
+  \matrix[mx, nodes={minimum size=0.5cm, text width=0.5cm}] (m) {
+    {} \& 1 \& 2 \& 3 \& 4 \& 5 \\
+    $D$ \& 0 \& |[zp]| \only<2->{$+3$} \& 0 \& 0 \& |[zm]| \only<2->{$-3$} \\
+    $a$ \& 0 \& \only<3->{3} \& \only<3->{3} \& \only<3->{3} \& 0 \\
+  };
+  \end{tikzpicture}
+  \end{center}
+  \begin{itemize}
+    \item<2-> $D[l]$ crește cu $v$: de la $l$ încolo, fiecare element e cu $v$ mai mare decât cel dinaintea lui
+    \item<2-> $D[r+1]$ scade cu $v$: după $r$, elementele revin la nivelul inițial
+  \end{itemize}
+  \begin{remarca}<3->{Reconstituirea}
+    Vectorul $a$ se obține din $D$ prin sume parțiale: $a[i] = D[1] + \ldots + D[i]$. Cele două tehnici sunt inverse una alteia.
+  \end{remarca}
+\end{frame}
+
+\begin{frame}[fragile]{Implementare}
+  \begin{lstlisting}
+const int NMAX = 100000;
+int D[NMAX + 2]; // vectorul de diferente
+int n, q, l, r, v;
+
+// operatie: adauga v pe [l, r], in O(1)
 D[l] += v;
 D[r + 1] -= v;
 
-// reconstruire finala: O(n)
-for (int i = 1; i <= n; i++) {
+// reconstituire finala, dupa toate operatiile: O(n)
+for (int i = 1; i <= n; i++)
     D[i] += D[i - 1]; // D[i] devine a[i]
-}
   \end{lstlisting}
-
+  \begin{intrebare}
+    De ce are $D$ dimensiunea \texttt{NMAX + 2}? Ce se întâmplă dacă reconstituim vectorul înainte de ultima operație?
+  \end{intrebare}
   \begin{itemize}
-    \item $D$ trebuie dimensionat cu $n+1$ pentru a evita depășirea la $D[r+1]$
-    \item Reconstituirea se face o singură dată, \textbf{după} toate update-urile
+    \item<2-> Pentru $r = n$ se scrie în $D[n+1]$, deci indicele $n+1$ trebuie să existe
+    \item<2-> Reconstituirea trebuie făcută o singură dată, \textbf{după} toate operațiile; altfel $D$ nu mai conține diferențe
   \end{itemize}
 \end{frame}
 
@@ -544,194 +439,149 @@ for (int i = 1; i <= n; i++) {
 \section{Șmenul lui Mars pe matrici}
 
 \begin{frame}{Extensia la matrici}
-  \textbf{Update pe submatricea $(r_1,c_1)\ldots(r_2,c_2)$ cu $+v$} \textemdash{} 4 modificări în colțuri:
-
   \begin{columns}[T]
-    \column{0.52\textwidth}
-    \begin{block}{Cele 4 actualizări}
-      \begin{itemize}\itemsep3pt
-        \item $D[r_1][c_1] \mathrel{+}= v$
-        \item $D[r_1][c_2{+}1] \mathrel{-}= v$
-        \item $D[r_2{+}1][c_1] \mathrel{-}= v$
-        \item $D[r_2{+}1][c_2{+}1] \mathrel{+}= v$
-      \end{itemize}
-    \end{block}
+    \column{0.55\textwidth}
+    Adăugăm $v$ pe submatricea $(r_1, c_1)$--$(r_2, c_2)$. Reconstituirea este suma parțială 2D, aplicată pe $D$.
+    \begin{intrebare}
+      Pe baza cazului 1D, câte valori din $D$ trebuie modificate și care sunt ele?
+    \end{intrebare}
+    \begin{itemize}\itemsep2pt
+      \item<2-> $D[r_1][c_1] \mathrel{+}= v$
+      \item<2-> $D[r_1][c_2{+}1] \mathrel{-}= v$
+      \item<2-> $D[r_2{+}1][c_1] \mathrel{-}= v$
+      \item<2-> $D[r_2{+}1][c_2{+}1] \mathrel{+}= v$
+    \end{itemize}
 
-    \smallskip
-    \textbf{Reconstituire:} sumă parțială 2D aplicată pe $D$ (aceeași formulă ca la sume parțiale 2D).
-
-    \column{0.42\textwidth}
+    \column{0.41\textwidth}
     \begin{center}
-    \begin{tikzpicture}[scale=0.9]
-      \fill[green!20] (0,1) rectangle (3,4);
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \draw[thick, orange!70!black] (0,1) rectangle (3,4);
-      \node[font=\small, text=green!60!black, font=\bfseries] at (0.5,3.5) {$+v$};
-      \node[font=\small, text=red!70!black,   font=\bfseries] at (3.5,3.5) {$-v$};
-      \node[font=\small, text=red!70!black,   font=\bfseries] at (0.5,0.5) {$-v$};
-      \node[font=\small, text=green!60!black, font=\bfseries] at (3.5,0.5) {$+v$};
+    \begin{tikzpicture}
+    \matrix[mx] (m) {
+      {} \& 1 \& 2 \& 3 \& 4 \\
+      1 \& 0 \& 0 \& 0 \& 0 \\
+      2 \& 0 \& |[zp]| \only<2->{$+v$} \& 0 \& |[zm]| \only<2->{$-v$} \\
+      3 \& 0 \& 0 \& 0 \& 0 \\
+      4 \& 0 \& |[zm]| \only<2->{$-v$} \& 0 \& |[zp]| \only<2->{$+v$} \\
+    };
+    \only<2->{\draw[thick, igOchre] (m-3-3.north west) rectangle (m-4-4.south east);}
     \end{tikzpicture}
     \end{center}
+    {\footnotesize Exemplu: $(2,2)$--$(3,3)$ într-o matrice $4 \times 4$.}
   \end{columns}
 \end{frame}
 
-\begin{frame}[shrink]{De ce funcționează?}
-  Exemplu: $+3$ pe $(2,2)\ldots(3,3)$ în matricea $4{\times}4$ zero.
-  Urmărim $D$ și $a$ reconstituită după fiecare colț adăugat:
-
+\begin{frame}{De ce funcționează?}
+  Adăugăm $+3$ pe $(2,2)$--$(3,3)$. Pentru fiecare colț urmărim $D$ (sus) și matricea reconstituită $a$ (jos):
   \begin{columns}[T]
-
-    % ---- Op 1: D[2][2] += 3 ----
-    \column{0.25\textwidth}
-    \begin{center}
-    {\footnotesize $D[2][2]\mathrel{+}=3$}
-
-    \begin{tikzpicture}[scale=0.5]
-      \fill[green!40] (1,2) rectangle (2,3);
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \node[font=\tiny\bfseries, text=green!50!black] at (1.5,2.5) {$+3$};
+    \column{0.24\textwidth}
+    \centering
+    {\footnotesize $D[2][2] \mathrel{+}= 3$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}, nodes={font=\footnotesize}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zp]| $+3$ \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+    };
+    \end{tikzpicture}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[zt]| 3 \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[zt]| 3 \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[zt]| 3 \\
+    };
     \end{tikzpicture}
 
-    \smallskip
-    \begin{tikzpicture}[scale=0.5]
-      \foreach \r in {2,3,4} {
-        \foreach \c in {2,3,4} {
-          \fill[blue!20] (\c-1,4-\r) rectangle (\c,5-\r);
-          \node[font=\tiny, text=blue!70!black] at (\c-0.5,4.5-\r) {$+3$};
-        }
-      }
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \draw[orange!80!black, line width=1pt] (1,1) rectangle (3,3);
-    \end{tikzpicture}
+    \column{0.24\textwidth}
+    \uncover<2->{\centering
+    {\footnotesize $D[2][4] \mathrel{-}= 3$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zp]| $+3$ \& |[cg]| \& |[zm]| $-3$ \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+    };
+    \end{tikzpicture}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+    };
+    \end{tikzpicture}}
 
-    {\footnotesize $a$}
-    \end{center}
+    \column{0.24\textwidth}
+    \uncover<3->{\centering
+    {\footnotesize $D[4][2] \mathrel{-}= 3$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zp]| $+3$ \& |[cg]| \& |[zm]| $-3$ \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zm]| $-3$ \& |[cg]| \& |[cg]| \\
+    };
+    \end{tikzpicture}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[zm]| $-3$ \\
+    };
+    \end{tikzpicture}}
 
-    % ---- Op 2: D[2][4] -= 3 ----
-    \column{0.25\textwidth}
-    \begin{center}
-    {\footnotesize $D[2][4]\mathrel{-}=3$}
-
-    \begin{tikzpicture}[scale=0.5]
-      \fill[green!40] (1,2) rectangle (2,3);
-      \fill[red!30]   (3,2) rectangle (4,3);
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \node[font=\tiny\bfseries, text=green!50!black] at (1.5,2.5) {$+3$};
-      \node[font=\tiny\bfseries, text=red!70!black]   at (3.5,2.5) {$-3$};
-    \end{tikzpicture}
-
-    \smallskip
-    \begin{tikzpicture}[scale=0.5]
-      \foreach \r in {2,3,4} {
-        \foreach \c in {2,3} {
-          \fill[blue!20] (\c-1,4-\r) rectangle (\c,5-\r);
-          \node[font=\tiny, text=blue!70!black] at (\c-0.5,4.5-\r) {$+3$};
-        }
-      }
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \draw[orange!80!black, line width=1pt] (1,1) rectangle (3,3);
-    \end{tikzpicture}
-
-    {\footnotesize $a$}
-    \end{center}
-
-    % ---- Op 3: D[4][2] -= 3 ----
-    \column{0.25\textwidth}
-    \begin{center}
-    {\footnotesize $D[4][2]\mathrel{-}=3$}
-
-    \begin{tikzpicture}[scale=0.5]
-      \fill[green!40] (1,2) rectangle (2,3);
-      \fill[red!30]   (3,2) rectangle (4,3);
-      \fill[red!30]   (1,0) rectangle (2,1);
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \node[font=\tiny\bfseries, text=green!50!black] at (1.5,2.5) {$+3$};
-      \node[font=\tiny\bfseries, text=red!70!black]   at (3.5,2.5) {$-3$};
-      \node[font=\tiny\bfseries, text=red!70!black]   at (1.5,0.5) {$-3$};
-    \end{tikzpicture}
-
-    \smallskip
-    \begin{tikzpicture}[scale=0.5]
-      \foreach \r in {2,3} {
-        \foreach \c in {2,3} {
-          \fill[blue!20] (\c-1,4-\r) rectangle (\c,5-\r);
-          \node[font=\tiny, text=blue!70!black] at (\c-0.5,4.5-\r) {$+3$};
-        }
-      }
-      \fill[red!20] (3,0) rectangle (4,1);
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \draw[orange!80!black, line width=1pt] (1,1) rectangle (3,3);
-      \node[font=\tiny\bfseries, text=red!70!black] at (3.5,0.5) {$-3$};
-    \end{tikzpicture}
-
-    {\footnotesize $a$}
-    \end{center}
-
-    % ---- Op 4: D[4][4] += 3 ----
-    \column{0.25\textwidth}
-    \begin{center}
-    {\footnotesize $D[4][4]\mathrel{+}=3$}
-
-    \begin{tikzpicture}[scale=0.5]
-      \fill[green!40] (1,2) rectangle (2,3);
-      \fill[red!30]   (3,2) rectangle (4,3);
-      \fill[red!30]   (1,0) rectangle (2,1);
-      \fill[green!40] (3,0) rectangle (4,1);
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \node[font=\tiny\bfseries, text=green!50!black] at (1.5,2.5) {$+3$};
-      \node[font=\tiny\bfseries, text=red!70!black]   at (3.5,2.5) {$-3$};
-      \node[font=\tiny\bfseries, text=red!70!black]   at (1.5,0.5) {$-3$};
-      \node[font=\tiny\bfseries, text=green!50!black] at (3.5,0.5) {$+3$};
-    \end{tikzpicture}
-
-    \smallskip
-    \begin{tikzpicture}[scale=0.5]
-      \foreach \r in {2,3} {
-        \foreach \c in {2,3} {
-          \fill[blue!20] (\c-1,4-\r) rectangle (\c,5-\r);
-          \node[font=\tiny, text=blue!70!black] at (\c-0.5,4.5-\r) {$+3$};
-        }
-      }
-      \draw[gray!40, very thin] (0,0) grid (4,4);
-      \draw[thick] (0,0) rectangle (4,4);
-      \draw[orange!80!black, line width=1pt] (1,1) rectangle (3,3);
-    \end{tikzpicture}
-
-    {\footnotesize $a$}
-    \end{center}
-
+    \column{0.24\textwidth}
+    \uncover<4->{\centering
+    {\footnotesize $D[4][4] \mathrel{+}= 3$}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zp]| $+3$ \& |[cg]| \& |[zm]| $-3$ \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zm]| $-3$ \& |[cg]| \& |[zp]| $+3$ \\
+    };
+    \end{tikzpicture}\par\smallskip
+    \begin{tikzpicture}
+    \matrix[mn, nodes={minimum size=0.33cm, text width=0.33cm}] {
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+      |[cg]| \& |[zt]| 3 \& |[zt]| 3 \& |[cg]| \\
+      |[cg]| \& |[cg]| \& |[cg]| \& |[cg]| \\
+    };
+    \end{tikzpicture}}
   \end{columns}
+  \begin{intrebare}<2->
+    Primul colț ridică cu $3$ tot ce e în dreapta și dedesubt. Ce corectează celelalte trei?
+  \end{intrebare}
+  \begin{remarca}<5->{Concluzie}
+    Al doilea colț taie coloanele după $c_2$, al treilea liniile după $r_2$, al patrulea repară colțul tăiat de două ori.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile, shrink]{Implementare}
+\begin{frame}[fragile]{Implementare}
   \begin{lstlisting}
-const int nmax = 1000;
-long long D[nmax + 2][nmax + 2];
+const int NMAX = 1000;
+long long D[NMAX + 2][NMAX + 2];
 
-// update (r1,c1)..(r2,c2) cu +v: O(1)
-void update(int r1, int c1, int r2, int c2,
-            long long v) {
+// operatie: adauga v pe (r1,c1)..(r2,c2), in O(1)
+void update(int r1, int c1, int r2, int c2, long long v) {
     D[r1][c1] += v;
     D[r1][c2 + 1] -= v;
     D[r2 + 1][c1] -= v;
     D[r2 + 1][c2 + 1] += v;
 }
 
-// reconstituire finala: O(n*m)
-for (int i = 1; i <= n; i++) {
-    for (int j = 1; j <= m; j++) {
-        D[i][j] += D[i-1][j] + D[i][j-1] - D[i-1][j-1];
-    }
-}
+// reconstituire finala: O(n * m)
+for (int i = 1; i <= n; i++)
+    for (int j = 1; j <= m; j++)
+        D[i][j] += D[i - 1][j] + D[i][j - 1] - D[i - 1][j - 1];
   \end{lstlisting}
+  \begin{intrebare}
+    Reconstituirea de la final seamănă cu o formulă văzută mai devreme în lecție. Care?
+  \end{intrebare}
+  \uncover<2->{Este exact construcția sumelor parțiale 2D: $D$ devine propria sumă parțială, iar rezultatul este matricea $a$.}
 \end{frame}
 
 % ================================================================
@@ -741,73 +591,64 @@ for (int i = 1; i <= n; i++) {
   \begin{center}
   \begin{tabular}{lccc}
     \toprule
-    Tehnică & Precalcul & Interogare & Update interval \\
+    Tehnică & Precalcul & Interogare & Operație pe interval \\
     \midrule
-    Sume parțiale 1D   & $O(n)$    & $O(1)$    & $O(n)$ \\
-    Sume parțiale 2D   & $O(nm)$   & $O(1)$    & $O(nm)$ \\
-    Șmenul lui Mars 1D & $O(n)$    & $O(n)$    & $O(1)$ \\
-    Șmenul lui Mars 2D & $O(nm)$   & $O(nm)$   & $O(1)$ \\
+    Sume parțiale 1D   & $O(n)$  & $O(1)$ & \textemdash{} \\
+    Sume parțiale 2D   & $O(nm)$ & $O(1)$ & \textemdash{} \\
+    Șmenul lui Mars 1D & $O(1)$  & \textemdash{} & $O(1)$, reconstituire $O(n)$ \\
+    Șmenul lui Mars 2D & $O(1)$  & \textemdash{} & $O(1)$, reconstituire $O(nm)$ \\
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
   \begin{itemize}
-    \item \textbf{Sume parțiale}: multe interogări, vectorul nu se modifică
-    \item \textbf{Șmenul lui Mars}: multe update-uri pe intervale, citire o singură dată la final
-    \item Cele două tehnici sunt \textbf{inverse} una față de cealaltă
+    \item Sume parțiale: multe interogări de sumă, vectorul nu se modifică
+    \item Șmenul lui Mars: multe adunări pe intervale, citirea rezultatului o singură dată, la final
+    \item Cele două tehnici sunt inverse una alteia
   \end{itemize}
 \end{frame}
 
-% ================================================================
-\section{Resurse}
+\begin{frame}{Probleme de antrenament}
+  \begin{block}{Ușoare}
+    \begin{enumerate}
+      \item \href{https://code.algolymp.com/problems/4203}{\textbf{Constant-Time Range Sums}}
+            \textcolor{gray}{(AlgoCode \#4203)}
+      \item \href{https://code.algolymp.com/problems/4340}{\textbf{Difference Array Final Values}}
+            \textcolor{gray}{(AlgoCode \#4340)}
+      \item \href{https://code.algolymp.com/problems/4216}{\textbf{Matrix Line and Diagonal Sums}}
+            \textcolor{gray}{(AlgoCode \#4216)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Medii}
+    \begin{enumerate}
+      \item \href{https://code.algolymp.com/problems/1835}{\textbf{expresie}}
+            \textcolor{gray}{(AlgoCode \#1835 · OJI 2009 IX)}
+      \item \href{https://code.algolymp.com/problems/2287}{\textbf{tv}}
+            \textcolor{gray}{(AlgoCode \#2287 · ONI 2015 VII)}
+      \item \href{https://code.algolymp.com/problems/4217}{\textbf{Rectangle Paint with Difference Arrays}}
+            \textcolor{gray}{(AlgoCode \#4217)}
+      \item \href{https://code.algolymp.com/problems/1866}{\textbf{dominant}}
+            \textcolor{gray}{(AlgoCode \#1866 · OJI 2015 VIII)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Grele}
+    \begin{enumerate}
+      \item \href{https://code.algolymp.com/problems/1905}{\textbf{deminare}}
+            \textcolor{gray}{(AlgoCode \#1905 · OJI 2019 IX)}
+      \item \href{https://code.algolymp.com/problems/3077}{\textbf{Eras}}
+            \textcolor{gray}{(AlgoCode \#3077 · ONI 2024 IX)}
+      \item \href{https://code.algolymp.com/problems/2984}{\textbf{Macarie}}
+            \textcolor{gray}{(AlgoCode \#2984 · OJI 2024 IX)}
+    \end{enumerate}
+  \end{block}
+\end{frame}
 
 \begin{frame}{Resurse}
-  \begin{itemize}\itemsep6pt
-    \item \href{https://www.pbinfo.ro}{\textbf{pbinfo.ro}} \textemdash{} Sume parțiale (RO)
-    \item \href{https://www.pbinfo.ro}{\textbf{pbinfo.ro}} \textemdash{} Șmenul lui Mars (RO)
-    \item \href{https://usaco.guide/silver/prefix-sums?lang=cpp}{\textbf{USACO Guide}} \textemdash{} Introduction to Prefix Sums (EN)
-    \item \href{https://usaco.guide/silver/more-prefix-sums?lang=cpp}{\textbf{USACO Guide}} \textemdash{} More on Prefix Sums (EN)
-  \end{itemize}
-\end{frame}
-
-% ================================================================
-\section{Probleme de antrenament}
-
-\begin{frame}{Probleme de antrenament — Sume parțiale}
-  \begin{block}{1D}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/4203}{\textbf{Constant-Time Range Sums}} \textcolor{gray}{(AlgoCode \#4203)}
-      \item \href{https://code.algolymp.com/problems/1835}{\textbf{expresie}} \textcolor{gray}{(AlgoCode \#1835 $\cdot$ OJI 2009 IX)}
-      \item \href{https://code.algolymp.com/problems/1866}{\textbf{dominant}} \textcolor{gray}{(AlgoCode \#1866 $\cdot$ OJI 2015 VIII)}
-      \item \href{https://code.algolymp.com/problems/2984}{\textbf{Macarie}} \textcolor{gray}{(AlgoCode \#2984 $\cdot$ OJI 2024 IX)}
-    \end{itemize}
-  \end{block}
-  \vspace{-4pt}
-  \begin{block}{2D}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/4216}{\textbf{Matrix Line and Diagonal Sums}} \textcolor{gray}{(AlgoCode \#4216)}
-      \item \href{https://code.algolymp.com/problems/1854}{\textbf{pseudobil}} \textcolor{gray}{(AlgoCode \#1854 $\cdot$ OJI 2014 IX)}
-      \item \href{https://code.algolymp.com/problems/1905}{\textbf{deminare}} \textcolor{gray}{(AlgoCode \#1905 $\cdot$ OJI 2019 IX)}
-    \end{itemize}
-  \end{block}
-\end{frame}
-
-\begin{frame}{Probleme de antrenament — Șmenul lui Mars}
-  \begin{block}{1D}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/4340}{\textbf{Difference Array Final Values}} \textcolor{gray}{(AlgoCode \#4340)}
-      \item \href{https://code.algolymp.com/problems/2287}{\textbf{tv}} \textcolor{gray}{(AlgoCode \#2287 $\cdot$ ONI 2015 VII)}
-    \end{itemize}
-  \end{block}
-  \vspace{-4pt}
-  \begin{block}{2D}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://code.algolymp.com/problems/4217}{\textbf{Rectangle Paint with Difference Arrays}} \textcolor{gray}{(AlgoCode \#4217)}
-      \item \href{https://kilonova.ro/problems/1399}{\textbf{drept}} \textcolor{gray}{(Kilonova \#1399 $\cdot$ ONI 2012 X)}
-      \item \href{https://code.algolymp.com/problems/3077}{\textbf{Eras}} \textcolor{gray}{(AlgoCode \#3077 $\cdot$ ONI 2024 IX)}
-    \end{itemize}
-  \end{block}
+  \begin{enumerate}
+    \item \href{https://usaco.guide/silver/prefix-sums?lang=cpp}{\textbf{USACO Guide}}
+          \textemdash{} Introduction to Prefix Sums (EN)
+    \item \href{https://usaco.guide/silver/more-prefix-sums?lang=cpp}{\textbf{USACO Guide}}
+          \textemdash{} More on Prefix Sums (EN)
+  \end{enumerate}
 \end{frame}
 
 \end{document}
