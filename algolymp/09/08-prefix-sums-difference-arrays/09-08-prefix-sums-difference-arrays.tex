@@ -116,7 +116,7 @@
   };
   \only<2->{
     \draw[thick, igOchre] (m-2-5.north west) rectangle (m-2-7.south east);
-    \draw[thick, igOchre] (m-3-3.north west) rectangle (m-3-3.south east);
+    \draw[thick, igOchre] (m-3-4.north west) rectangle (m-3-4.south east);
     \draw[thick, igOchre] (m-3-7.north west) rectangle (m-3-7.south east);}
   \end{tikzpicture}
   \end{center}
@@ -160,29 +160,38 @@ long long suma = S[r] - S[l - 1];
 
 \begin{frame}{De la șiruri la matrici}
   \begin{columns}[T]
-    \column{0.52\textwidth}
+    \column{0.46\textwidth}
     Pentru o matrice $a$, definim $S[i][j]$ ca suma tuturor elementelor din submatricea cu colțul stânga-sus în $(1,1)$ și colțul dreapta-jos în $(i,j)$.
     \begin{intrebare}
-      Pentru matricea din stânga, cât este $S[2][3]$?
+      Pentru matricea din dreapta, cât este $S[3][4]$?
     \end{intrebare}
-    \uncover<2->{$S[2][3] = 1+2+3+4+5+6 = 21$}
+    \uncover<2->{$S[3][4] = (1+2+3+4) + (7+8+9+10) + (13+14+15+16) = 10 + 34 + 58 = 102$}
 
-    \column{0.44\textwidth}
+    \column{0.50\textwidth}
     \begin{center}
     \begin{tikzpicture}
-    \matrix[mx, nodes={minimum size=0.52cm, text width=0.52cm}] (m) {
-      {} \& 1 \& 2 \& 3 \\
-      1 \& 1 \& 2 \& 3 \\
-      2 \& 4 \& 5 \& 6 \\
-      3 \& 7 \& 8 \& 9 \\
+    \matrix[mx, nodes={minimum size=0.5cm, text width=0.5cm}] (m) {
+      {} \& 1 \& 2 \& 3 \& 4 \& 5 \& 6 \\
+      1 \& 1 \& 2 \& 3 \& 4 \& 5 \& 6 \\
+      2 \& 7 \& 8 \& 9 \& 10 \& 11 \& 12 \\
+      3 \& 13 \& 14 \& 15 \& 16 \& 17 \& 18 \\
+      4 \& 19 \& 20 \& 21 \& 22 \& 23 \& 24 \\
+      5 \& 25 \& 26 \& 27 \& 28 \& 29 \& 30 \\
+      6 \& 31 \& 32 \& 33 \& 34 \& 35 \& 36 \\
     };
-    \only<2->{\fill[igOchre!35] (m-2-2.north west) rectangle (m-3-4.south east);
+    \only<2->{\fill[igOchre!35] (m-2-2.north west) rectangle (m-4-5.south east);
               \node[font=\footnotesize] at (m-2-2) {1};
               \node[font=\footnotesize] at (m-2-3) {2};
               \node[font=\footnotesize] at (m-2-4) {3};
-              \node[font=\footnotesize] at (m-3-2) {4};
-              \node[font=\footnotesize] at (m-3-3) {5};
-              \node[font=\footnotesize] at (m-3-4) {6};}
+              \node[font=\footnotesize] at (m-2-5) {4};
+              \node[font=\footnotesize] at (m-3-2) {7};
+              \node[font=\footnotesize] at (m-3-3) {8};
+              \node[font=\footnotesize] at (m-3-4) {9};
+              \node[font=\footnotesize] at (m-3-5) {10};
+              \node[font=\footnotesize] at (m-4-2) {13};
+              \node[font=\footnotesize] at (m-4-3) {14};
+              \node[font=\footnotesize] at (m-4-4) {15};
+              \node[font=\footnotesize] at (m-4-5) {16};}
     \end{tikzpicture}
     \end{center}
   \end{columns}
@@ -220,58 +229,70 @@ long long suma = S[r] - S[l - 1];
 \end{frame}
 
 \begin{frame}{De ce funcționează formula?}
-  Pentru $S[3][3]$ pe o matrice $3 \times 3$, numărăm de câte ori intră fiecare celulă în sumă, cumulat după fiecare pas:
+  Pentru $S[6][6]$ pe o matrice $6 \times 6$, numărăm de câte ori intră fiecare celulă în sumă, cumulat după fiecare pas:
   \smallskip
   \begin{columns}[T]
     \column{0.24\textwidth}
     \centering
-    {\footnotesize $S[2][3]$}\par\smallskip
+    {\footnotesize $S[5][6]$}\par\smallskip
     \begin{tikzpicture}
-    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
     };
     \end{tikzpicture}
 
     \column{0.24\textwidth}
     \uncover<2->{\centering
-    {\footnotesize $+\,S[3][2]$}\par\smallskip
+    {\footnotesize $+\,S[6][5]$}\par\smallskip
     \begin{tikzpicture}
-    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
-      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
-      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 2 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
     };
     \end{tikzpicture}}
 
     \column{0.24\textwidth}
     \uncover<3->{\centering
-    {\footnotesize $-\,S[2][2]$}\par\smallskip
+    {\footnotesize $-\,S[5][5]$}\par\smallskip
     \begin{tikzpicture}
-    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
     };
     \end{tikzpicture}}
 
     \column{0.24\textwidth}
     \uncover<4->{\centering
-    {\footnotesize $+\,a[3][3]$}\par\smallskip
+    {\footnotesize $+\,a[6][6]$}\par\smallskip
     \begin{tikzpicture}
-    \matrix[mn, nodes={minimum size=0.42cm, text width=0.42cm}] {
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zp]| 1 \\
+    \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zp]| 1 \\
     };
     \end{tikzpicture}}
   \end{columns}
   \begin{intrebare}<2->
-    Ultima linie și ultima coloană lipsesc din $S[2][3]$. Ce valoare ajunge să aibă fiecare celulă după ce adunăm $S[3][2]$, scădem $S[2][2]$ și adăugăm $a[3][3]$?
+    Ultima linie și ultima coloană lipsesc din $S[5][6]$. Ce valoare ajunge să aibă fiecare celulă după ce adunăm $S[6][5]$, scădem $S[5][5]$ și adăugăm $a[6][6]$?
   \end{intrebare}
   \begin{remarca}<5->{Concluzie}
-    Fiecare celulă ajunge să fie numărată exact o dată, deci $S[3][3]$ este suma celor 9 elemente.  Scăderea lui $S[2][2]$ readuce la $1$ celulele numărate de două ori.
+    Fiecare celulă ajunge să fie numărată exact o dată, deci $S[6][6]$ este suma celor 36 de elemente. Scăderea lui $S[5][5]$ readuce la $1$ celulele numărate de două ori.
   \end{remarca}
 \end{frame}
 
@@ -291,62 +312,70 @@ long long suma = S[r] - S[l - 1];
 \end{frame}
 
 \begin{frame}{De ce funcționează interogarea?}
-  Pentru submatricea $(2,2)$--$(4,4)$ dintr-o matrice $4 \times 4$, numărăm de câte ori intră fiecare celulă, cumulat după fiecare pas:
+  Pentru submatricea $(3,3)$--$(5,5)$ dintr-o matrice $6 \times 6$, numărăm de câte ori intră fiecare celulă, cumulat după fiecare pas:
   \smallskip
   \begin{columns}[T]
     \column{0.24\textwidth}
     \centering
-    {\footnotesize $S[4][4]$}\par\smallskip
+    {\footnotesize $S[5][5]$}\par\smallskip
     \begin{tikzpicture}
     \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
     };
     \end{tikzpicture}
 
     \column{0.24\textwidth}
     \uncover<2->{\centering
-    {\footnotesize $-\,S[1][4]$}\par\smallskip
+    {\footnotesize $-\,S[2][5]$}\par\smallskip
     \begin{tikzpicture}
     \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
-      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
     };
     \end{tikzpicture}}
 
     \column{0.24\textwidth}
     \uncover<3->{\centering
-    {\footnotesize $-\,S[4][1]$}\par\smallskip
+    {\footnotesize $-\,S[5][2]$}\par\smallskip
     \begin{tikzpicture}
     \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
-      |[zm]| $-1$ \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
-      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[zm]| $-1$ \& |[zm]| $-1$ \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[zm]| $-1$ \& |[zm]| $-1$ \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
     };
     \end{tikzpicture}}
 
     \column{0.24\textwidth}
     \uncover<4->{\centering
-    {\footnotesize $+\,S[1][1]$}\par\smallskip
+    {\footnotesize $+\,S[2][2]$}\par\smallskip
     \begin{tikzpicture}
     \matrix[mn, nodes={minimum size=0.4cm, text width=0.4cm}] {
-      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
-      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
-      |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[zt]| 1 \& |[zt]| 1 \& |[zt]| 1 \& |[cg]| 0 \\
+      |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \& |[cg]| 0 \\
     };
     \end{tikzpicture}}
   \end{columns}
   \begin{intrebare}<2->
-    După fiecare pas, ce valoare are celula $(1,1)$? Ce se întâmplă cu zona dorită?
+    După fiecare pas, ce valoare au celulele din colțul stânga-sus, $(1,1)$--$(2,2)$? Ce se întâmplă cu zona dorită?
   \end{intrebare}
   \begin{remarca}<5->{Concluzie}
-    Celula $(1,1)$ ajunge la $1 - 1 - 1 + 1 = 0$, iar zona dorită rămâne cu $1$ peste tot, deci suma este cea corectă. Ultimul tabel este rezultatul final.
+    Celulele din colț ajung la $1 - 1 - 1 + 1 = 0$, iar zona dorită rămâne cu $1$ peste tot, deci suma este cea corectă. Ultimul tabel este rezultatul final.
   \end{remarca}
 \end{frame}
 
@@ -609,45 +638,51 @@ for (int i = 1; i <= n; i++)
 
 \begin{frame}{Probleme de antrenament}
   \begin{block}{Ușoare}
-    \begin{enumerate}
+    \begin{enumerate}\itemsep0pt
       \item \href{https://code.algolymp.com/problems/4203}{\textbf{Constant-Time Range Sums}}
             \textcolor{gray}{(AlgoCode \#4203)}
+      \item \href{https://code.algolymp.com/problems/2443}{\textbf{paint}}
+            \textcolor{gray}{(AlgoCode \#2443 · Lot 2015 Baraj 1 Juniori)}
       \item \href{https://code.algolymp.com/problems/4340}{\textbf{Difference Array Final Values}}
             \textcolor{gray}{(AlgoCode \#4340)}
-      \item \href{https://code.algolymp.com/problems/4216}{\textbf{Matrix Line and Diagonal Sums}}
-            \textcolor{gray}{(AlgoCode \#4216)}
+      \item \href{https://code.algolymp.com/problems/2758}{\textbf{Concert}}
+            \textcolor{gray}{(AlgoCode \#2758 · Grigore Moisil 2023 IX)}
     \end{enumerate}
   \end{block}
   \begin{block}{Medii}
-    \begin{enumerate}
-      \item \href{https://code.algolymp.com/problems/1835}{\textbf{expresie}}
-            \textcolor{gray}{(AlgoCode \#1835 · OJI 2009 IX)}
-      \item \href{https://code.algolymp.com/problems/2287}{\textbf{tv}}
-            \textcolor{gray}{(AlgoCode \#2287 · ONI 2015 VII)}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{4}
+      \item \href{https://code.algolymp.com/problems/4216}{\textbf{Matrix Line and Diagonal Sums}}
+            \textcolor{gray}{(AlgoCode \#4216)}
       \item \href{https://code.algolymp.com/problems/4217}{\textbf{Rectangle Paint with Difference Arrays}}
             \textcolor{gray}{(AlgoCode \#4217)}
-      \item \href{https://code.algolymp.com/problems/1866}{\textbf{dominant}}
-            \textcolor{gray}{(AlgoCode \#1866 · OJI 2015 VIII)}
+      \item \href{https://code.algolymp.com/problems/2287}{\textbf{tv}}
+            \textcolor{gray}{(AlgoCode \#2287 · ONI 2015 VII)}
+      \item \href{https://code.algolymp.com/problems/1905}{\textbf{deminare}}
+            \textcolor{gray}{(AlgoCode \#1905 · OJI 2019 IX)}
     \end{enumerate}
   \end{block}
   \begin{block}{Grele}
-    \begin{enumerate}
-      \item \href{https://code.algolymp.com/problems/1905}{\textbf{deminare}}
-            \textcolor{gray}{(AlgoCode \#1905 · OJI 2019 IX)}
-      \item \href{https://code.algolymp.com/problems/3077}{\textbf{Eras}}
-            \textcolor{gray}{(AlgoCode \#3077 · ONI 2024 IX)}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{8}
+      \item \href{https://code.algolymp.com/problems/1866}{\textbf{dominant}}
+            \textcolor{gray}{(AlgoCode \#1866 · OJI 2015 VIII)}
       \item \href{https://code.algolymp.com/problems/2984}{\textbf{Macarie}}
             \textcolor{gray}{(AlgoCode \#2984 · OJI 2024 IX)}
+      \item \href{https://code.algolymp.com/problems/3077}{\textbf{Eras}}
+            \textcolor{gray}{(AlgoCode \#3077 · ONI 2024 IX)}
     \end{enumerate}
   \end{block}
 \end{frame}
 
 \begin{frame}{Resurse}
-  \begin{enumerate}
-    \item \href{https://usaco.guide/silver/prefix-sums?lang=cpp}{\textbf{USACO Guide}}
-          \textemdash{} Introduction to Prefix Sums (EN)
-    \item \href{https://usaco.guide/silver/more-prefix-sums?lang=cpp}{\textbf{USACO Guide}}
-          \textemdash{} More on Prefix Sums (EN)
+  \begin{enumerate}\footnotesize\itemsep2pt
+    \item \href{https://www.liis.ro/~infosuport/12/vectori.pdf}{\textbf{liis.ro}} \textemdash{} Vectori, include și șmenul lui Mars (RO, PDF)
+    \item \href{https://usaco.guide/silver/prefix-sums?lang=cpp}{\textbf{USACO Guide}} \textemdash{} Introduction to Prefix Sums (EN)
+    \item \href{https://usaco.guide/silver/more-prefix-sums?lang=cpp}{\textbf{USACO Guide}} \textemdash{} More on Prefix Sums (EN)
+    \item \href{https://www.geeksforgeeks.org/dsa/prefix-sum-array-implementation-applications-competitive-programming/}{\textbf{GeeksforGeeks}} \textemdash{} Prefix sum array (EN)
+    \item \href{https://www.geeksforgeeks.org/dsa/prefix-sum-2d-array/}{\textbf{GeeksforGeeks}} \textemdash{} Prefix sum of a 2D array (EN)
+    \item \href{https://www.geeksforgeeks.org/dsa/difference-array-range-update-query-o1/}{\textbf{GeeksforGeeks}} \textemdash{} Difference array (EN)
+    \item \href{https://wcipeg.com/wiki/Prefix_sum_array}{\textbf{PEGWiki}} \textemdash{} Prefix sum array and difference array (EN)
+    \item \href{https://en.wikipedia.org/wiki/Summed-area_table}{\textbf{Wikipedia}} \textemdash{} Summed-area table, sume parțiale 2D (EN)
   \end{enumerate}
 \end{frame}
 
