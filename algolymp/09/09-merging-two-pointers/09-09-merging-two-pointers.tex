@@ -1,108 +1,173 @@
-﻿\documentclass{beamer}
-\usetheme{metropolis}
-\usepackage{../../../resources/themes/algolymp-classic}
-\usepackage{colortbl}
-\usetikzlibrary{matrix}
+% ================================================================
+% O singură sursă, două PDF-uri (compilează fiecare de două ori):
+%
+%   La clasă (interactiv, soluția se dezvăluie pe bucăți):
+%     pdflatex -jobname=09-09-merging-two-pointers-interactive 09-09-merging-two-pointers.tex
+%
+%   Compact (toți pașii într-un singur slide, pentru elevi / README):
+%     pdflatex -jobname=09-09-merging-two-pointers "\PassOptionsToClass{handout}{beamer}\input{09-09-merging-two-pointers.tex}"
+% ================================================================
+\documentclass[8pt]{beamer}
+\usepackage{../../../resources/themes/algolymp-lesson}
+\usetikzlibrary{matrix,calc}
 
-\newcommand{\beginnote}[1]{%
-  \vfill
-  {\footnotesize\textcolor{gray}{\textit{$\triangleright$ #1 (vezi slide-ul \emph{Resurse})}}}%
+% Cod: spații păstrate (comentariile rămân aliniate), indentare de 4 spații,
+% funcțiile din STL folosite în lecție colorate ca a doua clasă de cuvinte
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fixed, keepspaces=true,
+        aboveskip=3pt, belowskip=3pt, xleftmargin=0.6em, xrightmargin=0.3em,
+        morekeywords=[2]{cin,cout,swap,max,min,sort,vector,pair,make_pair,set,map,unique,lower_bound,upper_bound}, keywordstyle=[2]\color{igSlate}}
+
+% Mod interactiv: întrebarea apare prima, apoi soluția se dezvăluie pe bucăți
+% (\item<2->, \uncover<3->{...}, \begin{remarca}<4->{Concluzie}); hint-ul se
+% folosește doar unde elevii chiar trebuie împinși să se gândească.
+% Totul se afișează cumulativ: ce apare la pasul 2 rămâne vizibil după.
+\newenvironment<>{intrebare}{%
+  \begin{uncoverenv}#1%
+  \begin{block}{Întrebare}}{\end{block}\end{uncoverenv}}
+% Hint și remarcă: text inline cu etichetă colorată, fără cutie
+\newenvironment<>{hint}{%
+  \begin{uncoverenv}#1%
+  \par\textcolor{igMarine}{\textbf{Hint:}}\ }{\par\end{uncoverenv}}
+\newenvironment<>{remarca}[1]{%
+  \begin{uncoverenv}#2%
+  \par\smallskip\textcolor{igMarine}{\textbf{#1:}}\ }{\par\end{uncoverenv}}
+
+% Matrice desenate cu TikZ: prima linie și prima coloană sunt indicii (hd),
+% celelalte celule sunt albastre; zonele se colorează cu stilurile de mai jos.
+\tikzset{
+  mx/.style={matrix of nodes, nodes in empty cells, ampersand replacement=\&,
+    nodes={minimum size=0.46cm, text width=0.46cm, inner sep=0pt, align=center,
+           font=\footnotesize, fill=igBlue!16, execute at begin node={\vphantom{0}}},
+    row 1/.style={nodes={hd}}, column 1/.style={nodes={hd}},
+    row sep=2pt, column sep=2pt},
+  mn/.style={mx, row 1/.style={nodes={}}, column 1/.style={nodes={}}}, % fără indici
+  hd/.style={fill=none, font=\footnotesize\bfseries, text=igOchre!80!black},
+  cg/.style={fill=gray!25},      % celulă neutilizată / zero
+  zt/.style={fill=igBlue!40},    % zona luată în calcul
+  zp/.style={fill=igGreen!45},   % valoare adăugată / aleasă
+  zm/.style={fill=igOchre!55},   % valoare scăzută / eliminată
+  zl/.style={fill=igSlate!28}
 }
 
-\title{Interclasarea tablourilor \textbar\ Tehnica Two Pointers}
+\title[Interclasare și Two Pointers]{Interclasarea tablourilor \textbar\ Tehnica Two Pointers}
 \subtitle{Operații cu mulțimi $\cdot$ Sliding Window}
-\author{Andrei Mihai Ciobanu}
-\institute{Algolymp Summer School}
+\author[A. M. Ciobanu]{Andrei Mihai Ciobanu}
+\institute[Algolymp]{Algolymp Summer School}
 \date{}
-\titlegraphic{\includegraphics[width=4cm]{../../../resources/logos/algolymp.png}}
-\setbeamercolor{alerted text}{fg=red!70!black}
-\setbeamertemplate{frame footer}{Algolymp Summer School}
-
-% ----------------------------------------------------------------
-\begin{document}
-
-\begin{frame}[shrink]
-  \titlepage
-\end{frame}
-
-\begin{frame}{Cuprins}
-  \tableofcontents
-\end{frame}
+\titlegraphic{\includegraphics[width=3cm]{../../../resources/logos/algolymp.png}}
 
 % ================================================================
-\section{Interclasarea tablourilor}
+\begin{document}
+
+\igtitleslide
+
+% ================================================================
+\section[Interclasare]{Interclasarea tablourilor}
 
 \begin{frame}{Problema}
-  Avem doi vectori \textbf{sortați}: $a[1 \ldots n]$ și $b[1 \ldots m]$.
-
-  \begin{block}{Interclasare}
-    Construiește $c[1 \ldots n{+}m]$, sortat, cu toate elementele din $a$ și $b$.
-  \end{block}
-
-  \smallskip
-  \begin{center}
-  \begin{tabular}{ll}
-    \toprule
-    Abordare & Complexitate \\
-    \midrule
-    Concatenează $+$ sortează & $O((n+m)\log(n+m))$ \\
-    Interclasare clasică & $O(n+m)$ \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-
-  \smallskip
-  Interclasarea exploatează că $a$ și $b$ sunt \textbf{deja sortate} \textemdash{}
-  este baza algoritmului \textbf{Merge Sort}.
-\end{frame}
-
-\begin{frame}{Algoritmul}
-  Doi indici $i$ (în $a$) și $j$ (în $b$). La fiecare pas alegem minimul:
+  Avem doi vectori \textbf{sortați crescător}: $a[1 \ldots n]$ și $b[1 \ldots m]$. Vrem vectorul $c[1 \ldots n{+}m]$, sortat, cu toate elementele din $a$ și din $b$.
+  \begin{intrebare}
+    Cum putem construi $c$ și ce complexitate are metoda? Putem folosi faptul că $a$ și $b$ sunt deja sortați?
+  \end{intrebare}
   \begin{itemize}
-    \item $a[i] \leq b[j]$: punem $a[i]$ în $c$, avansăm $i$
-    \item $a[i] > b[j]$: punem $b[j]$ în $c$, avansăm $j$
-    \item Când un vector se termină, copiem tot restul celuilalt
+    \item<2-> Concatenăm și sortăm: $O\big((n+m)\log(n+m)\big)$ \textemdash{} ignoră faptul că vectorii sunt sortați
+    \item<2-> Interclasarea face același lucru în $O(n+m)$, folosind sortarea existentă
   \end{itemize}
-
-  \smallskip
-  \textbf{Exemplu:} $a = [1,\ 3,\ 5,\ 8]$, $b = [2,\ 4,\ 6,\ 7]$:
-
-  \begin{center}
-  \begin{tikzpicture}
-  \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-          nodes={minimum size=0.65cm, text width=0.65cm, inner sep=0pt,
-                 align=center, font=\small, execute at begin node={\vphantom{0}}},
-          row sep=3pt, column sep=2pt] {
-    |[font=\small\bfseries]| $a$
-      \& |[fill=orange!40]| 1 \& |[fill=blue!15]| 3 \& |[fill=blue!15]| 5 \& |[fill=blue!15]| 8 \\
-    |[font=\small\bfseries]| $b$
-      \& |[fill=blue!30]| 2 \& |[fill=blue!15]| 4 \& |[fill=blue!15]| 6 \& |[fill=blue!15]| 7 \\
-  };
-  \end{tikzpicture}
-
-  $\downarrow$
-
-  \begin{tikzpicture}
-  \matrix[matrix of nodes, nodes in empty cells, ampersand replacement=\&,
-          nodes={minimum size=0.65cm, text width=0.65cm, inner sep=0pt,
-                 align=center, font=\small, execute at begin node={\vphantom{0}}},
-          row sep=2pt, column sep=2pt] {
-    |[font=\small\bfseries]| $c$
-      \& |[fill=green!25]| 1 \& |[fill=green!25]| 2 \& |[fill=green!25]| 3
-      \& |[fill=green!25]| 4 \& |[fill=green!25]| 5 \& |[fill=green!25]| 6
-      \& |[fill=green!25]| 7 \& |[fill=green!25]| 8 \\
-  };
-  \end{tikzpicture}
-  \end{center}
-
-  Fiecare element e procesat exact o dată $\Rightarrow$ $O(n+m)$
+  \begin{remarca}<3->{Observație}
+    Interclasarea este pasul de bază al algoritmului \textbf{Merge Sort}.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile, shrink]{Implementare}
+\begin{frame}{Ideea}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    Pentru $a = [1, 3, 5, 8]$ și $b = [2, 4, 6, 7]$:
+    \begin{intrebare}
+      Care este cel mai mic element din $c$? Printre ce elemente trebuie căutat?
+    \end{intrebare}
+    \begin{itemize}
+      \item<2-> $a$ e sortat, deci cel mai mic element din $a$ este $a[1]$; la fel, cel mai mic din $b$ este $b[1]$
+      \item<2-> Cel mai mic element din $c$ este deci $\min(a[1], b[1])$: aici, $\min(1, 2) = 1$
+      \item<3-> După ce îl punem în $c$, îl scoatem din vectorul lui și repetăm
+    \end{itemize}
+
+    \column{0.42\textwidth}
+    \begin{center}
+    \begin{tikzpicture}
+    \matrix[mx, row 1/.style={nodes={}},
+            nodes={minimum size=0.62cm, text width=0.62cm, font=\normalsize},
+            column 1/.style={nodes={hd, font=\normalsize\bfseries}}] (m) {
+      $a$ \& 1 \& 3 \& 5 \& 8 \\
+      $b$ \& 2 \& 4 \& 6 \& 7 \\
+    };
+    \only<2->{\draw[very thick, igOchre] (m-1-2.north west) rectangle (m-1-2.south east);
+              \draw[very thick, igOchre] (m-2-2.north west) rectangle (m-2-2.south east);}
+    \end{tikzpicture}
+    \end{center}
+  \end{columns}
+  \begin{remarca}<4->{Algoritmul}
+    Doi indici: $i$ în $a$ și $j$ în $b$, ambii pornesc de la $1$. La fiecare pas punem în $c$ cel mai mic dintre $a[i]$ și $b[j]$ și avansăm indicele lui. Când un vector se termină, copiem restul celuilalt.
+  \end{remarca}
+\end{frame}
+
+% Exemplu: a și b sus, c jos; la pasul p (overlay p+1) apare săgeata spre c[p].
+% Elementele lui c, în ordine: sursa (a/b), poziția în sursă, valoarea.
+\newcommand{\mergestep}[5]{% #1 pas, #2 sursa (a/b), #3 poz. în sursă, #4 valoare, #5 culoare
+  \uncover<\the\numexpr#1+1\relax->{%
+    \draw[-latex, thick, #5] (#2#3.south) -- (c#1.north);
+    \node[cell, fill=#5!30] at (c#1) {#4};}}
+\tikzset{cell/.style={draw=none, fill=igBlue!16, minimum size=0.6cm, inner sep=0pt, font=\normalsize}}
+
+\begin{frame}{Exemplu pas cu pas}
+  \begin{intrebare}
+    Ce element punem în $c$ la fiecare pas și cum se schimbă $i$ și $j$?
+  \end{intrebare}
+  \begin{center}
+  \begin{tikzpicture}
+    \foreach \v [count=\k] in {1,3,5,8} \node[cell] (a\k) at ({0.75*(\k-1)}, 0) {\v};
+    \foreach \v [count=\k] in {2,4,6,7} \node[cell] (b\k) at ({4.2+0.75*(\k-1)}, 0) {\v};
+    \foreach \k in {1,...,8} {
+      \node[cell, fill=gray!12] (c\k) at ({0.45+0.75*(\k-1)}, -2.2) {};
+      \node[font=\footnotesize, text=igOchre!80!black] at ({0.45+0.75*(\k-1)}, -2.75) {\k};
+    }
+    \node[font=\bfseries, anchor=east] at (-0.45, 0) {$a$};
+    \node[font=\bfseries, anchor=east] at (3.75, 0) {$b$};
+    \node[font=\bfseries, anchor=east] at (0, -2.2) {$c$};
+    % pozițiile curente ale lui i și j (doar în varianta interactivă)
+    \foreach \p/\i/\j in {1/1/1, 2/2/1, 3/2/2, 4/3/2, 5/3/3, 6/4/3, 7/4/4, 8/4/5} {
+      \only<\the\numexpr\p+1\relax|handout:0>{
+        \draw[very thick, igOchre] (a\i.north west) rectangle (a\i.south east);
+        \node[text=igOchre!80!black] at ($(a\i.north)+(0,0.22)$) {$i$};
+        \ifnum\j<5
+          \draw[very thick, igMarine] (b\j.north west) rectangle (b\j.south east);
+          \node[text=igMarine] at ($(b\j.north)+(0,0.22)$) {$j$};
+        \fi}
+    }
+    \mergestep{1}{a}{1}{1}{igOchre}
+    \mergestep{2}{b}{1}{2}{igMarine}
+    \mergestep{3}{a}{2}{3}{igOchre}
+    \mergestep{4}{b}{2}{4}{igMarine}
+    \mergestep{5}{a}{3}{5}{igOchre}
+    \mergestep{6}{b}{3}{6}{igMarine}
+    \mergestep{7}{b}{4}{7}{igMarine}
+    \mergestep{8}{a}{4}{8}{igOchre}
+  \end{tikzpicture}
+  \end{center}
+  \only<2|handout:0>{Pas 1: $a[1] = 1 \leq b[1] = 2$, punem $1$ în $c$ și avansăm $i$.}%
+  \only<3|handout:0>{Pas 2: $a[2] = 3 > b[1] = 2$, punem $2$ în $c$ și avansăm $j$.}%
+  \only<4|handout:0>{Pas 3: $a[2] = 3 \leq b[2] = 4$, punem $3$ în $c$ și avansăm $i$.}%
+  \only<5|handout:0>{Pas 4: $a[3] = 5 > b[2] = 4$, punem $4$ în $c$ și avansăm $j$.}%
+  \only<6|handout:0>{Pas 5: $a[3] = 5 \leq b[3] = 6$, punem $5$ în $c$ și avansăm $i$.}%
+  \only<7|handout:0>{Pas 6: $a[4] = 8 > b[3] = 6$, punem $6$ în $c$ și avansăm $j$.}%
+  \only<8|handout:0>{Pas 7: $a[4] = 8 > b[4] = 7$, punem $7$ în $c$ și avansăm $j$.}%
+  \only<9|handout:0>{Pas 8: $j = 5 > m$, deci $b$ s-a terminat: copiem restul lui $a$, adică $8$.}%
+  \mode<handout>{Săgețile portocalii vin din $a$, cele albastre din $b$. La pasul 8, $b$ s-a terminat ($j = 5 > m$), deci copiem restul lui $a$.}
+\end{frame}
+
+\begin{frame}[fragile]{Implementare}
   \begin{lstlisting}
-// atata timp cat avem elemente in ambele siruri,
-// alegem cel mai mic dintre cele ramase
 int i = 1, j = 1, k = 0;
+// cat timp avem elemente in ambii vectori, alegem minimul
 while (i <= n && j <= m) {
     if (a[i] <= b[j]) {
         c[++k] = a[i++];
@@ -110,268 +175,245 @@ while (i <= n && j <= m) {
         c[++k] = b[j++];
     }
 }
-
-// la final, vor ramane elemente doar in a[]...
+// cel mult unul dintre vectori mai are elemente
 while (i <= n) {
     c[++k] = a[i++];
 }
-
-// ...sau doar in b[]
 while (j <= m) {
     c[++k] = b[j++];
 }
   \end{lstlisting}
+  \begin{intrebare}
+    Ce complexitate are algoritmul? De ce există două bucle \texttt{while} la final, dacă una singură se execută?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Fiecare element al lui $a$ și $b$ este pus în $c$ exact o dată, deci $O(n+m)$
+    \item<2-> Nu știm care vector s-a terminat primul; cele două bucle acoperă ambele cazuri, iar cea irelevantă nu face nimic
+  \end{itemize}
 \end{frame}
 
 % ================================================================
-\section{Operații cu mulțimi}
+\section[Mulțimi]{Operații cu mulțimi}
 
-\begin{frame}{Operații cu mulțimi pe vectori sortați}
-  Dacă $a$ și $b$ sunt sortați și \textbf{fără duplicate}, putem calcula operații de mulțimi în $O(n+m)$:
-
+\begin{frame}{Mulțimi ca vectori sortați}
+  Fie $a$ și $b$ doi vectori sortați crescător, \textbf{fără duplicate}, care reprezintă mulțimi $A$ și $B$.
+  \begin{intrebare}
+    Cum modificăm interclasarea ca să obținem reuniunea $A \cup B$? Dar intersecția $A \cap B$ și diferența $A \setminus B$?
+  \end{intrebare}
   \begin{center}
+  \uncover<2->{
   \begin{tabular}{lll}
     \toprule
-    Operație & Notație & Conținut rezultat \\
+    Operație & Notație & Conținut \\
     \midrule
-    Reuniune    & $A \cup B$ & elemente din $a$ \textbf{sau} $b$ (fără duplicate) \\
-    Intersecție & $A \cap B$ & elemente comune \\
-    Diferență   & $A \setminus B$ & cele din $a$, fără cele care apar în $b$ \\
+    Reuniune    & $A \cup B$     & elementele din $A$ \textbf{sau} din $B$, fără duplicate \\
+    Intersecție & $A \cap B$     & elementele comune \\
+    Diferență   & $A \setminus B$ & elementele din $A$ care nu sunt în $B$ \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}}
   \end{center}
-
-  \smallskip
-  Același principiu ca interclasarea: doi indici care avansează simultan.
+  \begin{remarca}<3->{Ideea}
+    Același principiu ca la interclasare: doi indici care avansează, iar acțiunea depinde de comparația $a[i]$ cu $b[j]$. Toate cele trei operații se fac în $O(n+m)$.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile, shrink]{Reuniune ($A \cup B$)}
+\begin{frame}[fragile]{Reuniune: $A \cup B$}
   \begin{lstlisting}
-// cat timp mai avem elemente in ambele siruri
 int i = 1, j = 1, k = 0;
 while (i <= n && j <= m) {
     if (a[i] < b[j]) {
         c[++k] = a[i++];
     } else if (b[j] < a[i]) {
         c[++k] = b[j++];
-    } else {            // a[i] == b[j]
-        c[++k] = a[i++];
-        j++;
+    } else {                  // a[i] == b[j]
+        c[++k] = a[i];
+        i++; j++;
     }
 }
-
-// copiaza ce a ramas in a[]
 while (i <= n) {
     c[++k] = a[i++];
 }
-
-// copiaza ce a ramas in b[]
 while (j <= m) {
     c[++k] = b[j++];
 }
   \end{lstlisting}
-  Elementele comune apar o singură dată în $c$.
+  \begin{intrebare}
+    Ce se întâmplă când $a[i] = b[j]$? De ce avansăm \emph{ambii} indici?
+  \end{intrebare}
+  \uncover<2->{Elementul comun trebuie să apară o singură dată în $c$: îl punem o dată și îl scoatem din ambii vectori.}
 \end{frame}
 
-\begin{frame}[fragile]{Intersecție ($A \cap B$)}
+\begin{frame}[fragile]{Intersecție: $A \cap B$}
   \begin{lstlisting}
-// cat timp mai avem elemente in ambele siruri
 int i = 1, j = 1, k = 0;
 while (i <= n && j <= m) {
     if (a[i] == b[j]) {
-        c[++k] = a[i++];
-        j++;
+        c[++k] = a[i];
+        i++; j++;
     } else if (a[i] < b[j]) {
         i++;
     } else {
         j++;
     }
 }
-
 // c[1..k] contine elementele comune
   \end{lstlisting}
-  Adăugăm în $c$ doar elementele care apar în \textbf{ambii} vectori.
+  \begin{intrebare}
+    Dacă $a[i] < b[j]$, poate $a[i]$ să apară mai târziu în $b$? Ce facem cu el?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> $b$ este sortat, deci elementele de după $b[j]$ sunt $\geq b[j] > a[i]$: $a[i]$ nu mai poate apărea în $b$, deci îl sărim
+    \item<2-> Nu mai avem nevoie de bucle pentru restul: odată ce un vector s-a terminat, nu mai există elemente comune
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{Diferență ($A \setminus B$)}
+\begin{frame}[fragile]{Diferență: $A \setminus B$}
   \begin{lstlisting}
-// cat timp mai avem elemente in ambele siruri
 int i = 1, j = 1, k = 0;
 while (i <= n && j <= m) {
     if (a[i] < b[j]) {
-        c[++k] = a[i++];
+        c[++k] = a[i++];     // nu mai este in b
     } else if (a[i] == b[j]) {
-        i++; j++;
+        i++; j++;            // comun: il scoatem
     } else {
         j++;
     }
 }
-
-// copiaza elementele ramase din a[] care nu apar in b[]
-while (i <= n) {
+while (i <= n) {             // restul lui a ramane
     c[++k] = a[i++];
 }
   \end{lstlisting}
-  Adăugăm elementele din $a$ care \textbf{nu apar} în $b$.
+  \begin{intrebare}
+    De ce copiem restul lui $a$ la final, dar nu și restul lui $b$?
+  \end{intrebare}
+  \uncover<2->{Rezultatul conține doar elemente din $A$. Dacă $b$ s-a terminat, nimic din $a$ nu mai poate fi eliminat și tot restul rămâne. Dacă $a$ s-a terminat, nu mai avem ce adăuga.}
 \end{frame}
 
 % ================================================================
 \section{Tehnica Two Pointers}
 
-\begin{frame}{Two Pointers \textemdash{} ideea generală}
-  Menținem doi indici $l$ și $r$ pe un vector. Niciun indice nu dă \textbf{înapoi}.
-
-  \begin{block}{De ce $O(n)$?}
-    Fiecare element e adăugat o singură dată (când $r$ trece prin el)
-    și eliminat o singură dată (când $l$ trece prin el) $\Rightarrow$ cel mult $2n$ pași $\Rightarrow O(n)$.
-  \end{block}
-
-  \smallskip
-  Există două variante în funcție de cum se mișcă pointerii:
-
+\begin{frame}{Ideea generală}
+  Păstrăm doi indici pe un vector și îi mutăm într-un sens bine ales; niciun indice nu se întoarce.
+  \begin{intrebare}
+    Dacă fiecare indice se mișcă doar într-o direcție, de câte ori poate fi mutat un indice? Ce complexitate rezultă?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Fiecare indice face cel mult $n$ pași, deci în total cel mult $2n$ pași: $O(n)$
+  \end{itemize}
   \begin{center}
+  \uncover<3->{
   \begin{tabular}{lll}
     \toprule
-    Variantă & Mișcare & Condiție \\
+    Varianta & Mișcare & Condiție \\
     \midrule
-    Pointeri din capete      & $l \to\qquad\leftarrow r$ & vector \textbf{sortat} \\
-    Pointeri în același sens & $l \to\qquad r \to$       & elemente \textbf{pozitive} \\
+    Pointeri din capete        & $l \rightarrow \quad \leftarrow r$ & vector \textbf{sortat} \\
+    Pointeri în același sens   & $l \rightarrow \quad r \rightarrow$ & elemente \textbf{pozitive} \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}}
   \end{center}
 \end{frame}
 
-\begin{frame}[shrink=15]{Pointeri din capete \textemdash{} exemplu}
-  $a = [1,\ 3,\ 5,\ 7,\ 9]$ (sortat), $K = 12$. Pornim cu $l=1$, $r=5$.
-
-  \begin{alertblock}{Întrebare}
-    Dacă $a[l]+a[r] \leq K$ și vectorul e sortat, ce putem spune despre
-    perechile $(l,\,l{+}1),\,(l,\,l{+}2),\,\ldots,\,(l,\,r{-}1)$?
-  \end{alertblock}
-
+\begin{frame}{Perechi cu suma $\leq K$: ideea}
+  Avem vectorul sortat $a = [1, 3, 5, 7, 9]$ și $K = 12$. Vrem numărul perechilor $(i, j)$, $i < j$, cu $a[i] + a[j] \leq K$.
   \begin{center}
-  \begin{tikzpicture}[baseline=(current bounding box.center)]
-    \node[draw, minimum size=0.75cm, font=\small, fill=orange!15] (box1) at (1,0) {1};
-    \node[draw, minimum size=0.75cm, font=\small]                 (box2) at (2,0) {3};
-    \node[draw, minimum size=0.75cm, font=\small]                 (box3) at (3,0) {5};
-    \node[draw, minimum size=0.75cm, font=\small]                 (box4) at (4,0) {7};
-    \node[draw, minimum size=0.75cm, font=\small, fill=blue!15]   (box5) at (5,0) {9};
-    \node[orange!80!black, font=\small\bfseries] (lbl) at (1,-0.85) {$l$};
-    \draw[->, orange!80!black, thick] (lbl.north) -- (box1.south);
-    \node[blue!70!black, font=\small\bfseries]  (rbl) at (5,-0.85) {$r$};
-    \draw[->, blue!70!black, thick]  (rbl.north) -- (box5.south);
-    \draw[<->, gray!70] (1,0.58) -- (5,0.58)
-      node[midway, above, font=\footnotesize, gray!80!black]
-        {$a[l]+a[r]=1+9=10$};
+  \begin{tikzpicture}
+  \matrix[mx, nodes={minimum size=0.55cm, text width=0.55cm}] (m) {
+    $i$ \& 1 \& 2 \& 3 \& 4 \& 5 \\
+    $a$ \& 1 \& 3 \& 5 \& 7 \& 9 \\
+  };
+  \only<2->{\draw[thick, igOchre] (m-2-2.north west) rectangle (m-2-2.south east);
+            \draw[thick, igMarine] (m-2-6.north west) rectangle (m-2-6.south east);}
   \end{tikzpicture}
   \end{center}
+  \begin{intrebare}
+    Fie $l = 1$ și $r = 5$. Dacă $a[l] + a[r] \leq K$, ce putem spune despre perechile $(l, l{+}1), \ldots, (l, r)$?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> $1 + 9 = 10 \leq 12$, iar vectorul e sortat: $a[j] \leq a[r]$ pentru $j \leq r$
+    \item<2-> Deci \textbf{toate} cele $r - l$ perechi $(l, j)$, cu $l < j \leq r$, sunt valide: adunăm $r - l$ și avansăm $l$
+  \end{itemize}
+\end{frame}
 
+\begin{frame}{Perechi cu suma $\leq K$: cazul invers}
+  \begin{intrebare}
+    Dacă $a[l] + a[r] > K$, ce putem spune despre perechile care îl conțin pe $a[r]$?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> $a[l]$ este cel mai mic element rămas. Dacă nici el nu se potrivește cu $a[r]$, atunci nimic nu se potrivește cu $a[r]$
+    \item<2-> Îl eliminăm pe $a[r]$: $r$ scade cu $1$
+  \end{itemize}
   \begin{center}
+  \uncover<3->{
   {\footnotesize
   \begin{tabular}{ccccc}
     \toprule
     $l$ & $r$ & $a[l]+a[r]$ & Acțiune & $cnt$ \\
     \midrule
-    1 & 5 & $1{+}9=10\leq 12$ & $cnt{+}{=}r{-}l=4$, $l{+}{+}$ & 4 \\
-    2 & 5 & $3{+}9=12\leq 12$ & $cnt{+}{=}r{-}l=3$, $l{+}{+}$ & 7 \\
-    3 & 5 & $5{+}9=14>12$     & $r{-}{-}$                      & 7 \\
-    3 & 4 & $5{+}7=12\leq 12$ & $cnt{+}{=}r{-}l=1$, $l{+}{+}$ & 8 \\
+    1 & 5 & $1{+}9=10 \leq 12$ & $cnt \mathrel{+}= 4$, $l$++ & 4 \\
+    2 & 5 & $3{+}9=12 \leq 12$ & $cnt \mathrel{+}= 3$, $l$++ & 7 \\
+    3 & 5 & $5{+}9=14 > 12$    & $r$\texttt{-{}-}            & 7 \\
+    3 & 4 & $5{+}7=12 \leq 12$ & $cnt \mathrel{+}= 1$, $l$++ & 8 \\
     \bottomrule
-  \end{tabular}
-  }
+  \end{tabular}}}
   \end{center}
-
-  $l \geq r$ \textemdash{} se oprește. Răspuns: $cnt = 8$.
+  \uncover<3->{Ne oprim când $l \geq r$. Răspuns: $cnt = 8$.}
 \end{frame}
 
-\begin{frame}{Numărul de perechi cu suma $\leq K$}
-  Sortăm $a$. Menținem $l = 1$ (capăt stâng) și $r = n$ (capăt drept).
-
-  \begin{block}{Cazul $a[l]+a[r] \leq K$ \textemdash{} toate perechile $(l,\,l{+}1),\,\ldots,\,(l,\,r)$ sunt valide}
-    Vectorul e sortat: $a[j] \leq a[r]$ pentru orice $j \leq r$, deci
-    $a[l]+a[j] \leq a[l]+a[r] \leq K$.
-    Adăugăm $r-l$ perechi, avansăm $l$.
-  \end{block}
-
-  \begin{block}{Cazul $a[l]+a[r] > K$ \textemdash{} retragem $r$}
-    $a[l]$ e cel mai mic element din stânga; dacă suma lui cu $a[r]$
-    depășește $K$, nicio pereche cu capăt drept $r$ nu e validă.
-  \end{block}
-
-  Ne oprim când $l \geq r$.
-\end{frame}
-
-\begin{frame}[fragile]{Implementare \textemdash{} Numărul de perechi cu suma $\leq K$}
+\begin{frame}[fragile]{Perechi cu suma $\leq K$: implementare}
   \begin{lstlisting}
-sort(a + 1, a + n + 1); // sortam vectorul
+sort(a + 1, a + n + 1);
 
 int l = 1, r = n;
 long long cnt = 0;
 while (l < r) {
     if (a[l] + a[r] <= K) {
-        cnt += r - l;   // perechile (l, l+1), ..., (l, r)
+        cnt += r - l;     // perechile (l, l+1), ..., (l, r)
         l++;
     } else {
         r--;
     }
 }
   \end{lstlisting}
+  \begin{intrebare}
+    Cum numărăm perechile cu suma \emph{egală} cu $K$? Dar cu suma în intervalul $[L, R]$?
+  \end{intrebare}
+  \begin{hint}<2->
+    Perechile cu suma $\leq X$ se numără cu codul de mai sus. Ce număr trebuie scăzut din altul?
+  \end{hint}
+  \begin{itemize}
+    \item<3-> Suma exact $K$: $\mathrm{cnt}(\leq K) - \mathrm{cnt}(\leq K{-}1)$
+    \item<3-> Suma în $[L, R]$: $\mathrm{cnt}(\leq R) - \mathrm{cnt}(\leq L{-}1)$
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[shrink=15]{Pointeri în același sens \textemdash{} exemplu}
-  $a = [1,\ 2,\ 3,\ 4,\ 5]$, $K = 9$ \textemdash{} câte secvențe $[l,r]$ au suma $\leq 9$?
-
-  \begin{alertblock}{Întrebare}
-    Dacă $[l, r]$ are suma $\leq K$ (elemente pozitive!), ce putem
-    spune despre $[l, l]$, $[l, l{+}1]$, \ldots, $[l, r{-}1]$?
-  \end{alertblock}
-
+\begin{frame}{Secvențe cu suma $\leq K$: ideea}
+  Avem $a = [1, 2, 3, 4, 5]$, elemente \textbf{pozitive}, și $K = 9$. Câte secvențe $[l, r]$ au suma cel mult $K$?
+  \begin{intrebare}
+    Dacă secvența $[l, r]$ are suma $\leq K$, ce putem spune despre $[l, l], [l, l{+}1], \ldots, [l, r{-}1]$?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Elementele sunt pozitive, deci secvențele mai scurte au suma mai mică: toate sunt valide
+    \item<2-> Cu $l$ fixat, avem $r - l + 1$ secvențe valide: $[l, l], \ldots, [l, r]$
+    \item<3-> Apoi scoatem $a[l]$, avansăm $l$ și extindem $r$ cât se poate
+  \end{itemize}
   \begin{center}
-  \begin{tikzpicture}[baseline=(current bounding box.center)]
-    \node[draw, minimum size=0.75cm, font=\small, fill=green!20] (b1) at (1,0) {1};
-    \node[draw, minimum size=0.75cm, font=\small, fill=green!20] (b2) at (2,0) {2};
-    \node[draw, minimum size=0.75cm, font=\small, fill=green!20] (b3) at (3,0) {3};
-    \node[draw, minimum size=0.75cm, font=\small]                (b4) at (4,0) {4};
-    \node[draw, minimum size=0.75cm, font=\small]                (b5) at (5,0) {5};
-    \node[orange!80!black, font=\small\bfseries] (lbl) at (1,-0.85) {$l$};
-    \draw[->, orange!80!black, thick] (lbl.north) -- (b1.south);
-    \node[blue!70!black, font=\small\bfseries]  (rbl) at (3,-0.85) {$r$};
-    \draw[->, blue!70!black, thick]  (rbl.north) -- (b3.south);
-    \draw[<->, gray!70] (1,0.58) -- (3,0.58)
-      node[midway, above, font=\footnotesize, gray!80!black]
-        {suma${}=6\leq K$};
-  \end{tikzpicture}
-  \end{center}
-
-  \begin{center}
+  \uncover<4->{
   {\footnotesize
   \begin{tabular}{ccccc}
     \toprule
-    $l$ & $r$ & suma & Secvențe noi & $ans$ \\
+    $l$ & $r$ & Suma & Secvențe noi & Total \\
     \midrule
-    1 & 3 & 6 & $[1,1],\;[1,2],\;[1,3]$   & 3  \\
-    2 & 4 & 9 & $[2,2],\;[2,3],\;[2,4]$   & 6  \\
-    3 & 4 & 7 & $[3,3],\;[3,4]$            & 8  \\
-    4 & 5 & 9 & $[4,4],\;[4,5]$            & 10 \\
-    5 & 5 & 5 & $[5,5]$                    & 11 \\
+    1 & 3 & 6 & $[1,1], [1,2], [1,3]$ & 3 \\
+    2 & 4 & 9 & $[2,2], [2,3], [2,4]$ & 6 \\
+    3 & 4 & 7 & $[3,3], [3,4]$        & 8 \\
+    4 & 5 & 9 & $[4,4], [4,5]$        & 10 \\
+    5 & 5 & 5 & $[5,5]$               & 11 \\
     \bottomrule
-  \end{tabular}
-  }
+  \end{tabular}}}
   \end{center}
 \end{frame}
 
-\begin{frame}{Numărul de secvențe cu suma $\leq K$}
-  \textbf{Problemă:} câte secvențe $[l, r]$ au $a[l] + \ldots + a[r] \leq K$? (elemente pozitive)
-
-  \smallskip
-  Extindem $r$ cât putem \textemdash{} fereastra $[l, r]$ e mereu validă (suma $\leq K$).
-  Secvențele $[l, l],\, [l, l{+}1],\, \ldots,\, [l, r]$ sunt valide.
-
-  \smallskip
-  Adăugăm $r - l + 1$ la contor, apoi eliminăm $a[l]$ și avansăm $l$.
-\end{frame}
-
-\begin{frame}[fragile]{Implementare \textemdash{} Numărul de secvențe cu suma $\leq K$}
+\begin{frame}[fragile]{Secvențe cu suma $\leq K$: implementare}
   \begin{lstlisting}
 long long answer = 0, sum = 0;
 for (int l = 1, r = 0; l <= n; ++l) {
@@ -379,30 +421,37 @@ for (int l = 1, r = 0; l <= n; ++l) {
     while (r + 1 <= n && sum + a[r + 1] <= K) {
         sum += a[++r];
     }
-    // toate secventele [l, l], [l, l + 1],
-    // ..., [l, r] sunt valide
+    // secventele [l, l], ..., [l, r] sunt valide
     answer += r - l + 1;
-    // eliminam l din secventa
-    sum -= a[l];
+    // eliminam a[l] din fereastra
+    if (r >= l) {
+        sum -= a[l];
+    } else {
+        r = l;      // a[l] > K: fereastra ramane goala
+    }
 }
   \end{lstlisting}
+  \begin{intrebare}
+    La ce folosește ramura \texttt{else}? Ce s-ar întâmpla dacă am scrie direct \texttt{sum -= a[l]}?
+  \end{intrebare}
+  \uncover<2->{Dacă $a[l] > K$, fereastra rămâne goală ($r = l - 1$). Scăzând $a[l]$, care nu a fost adunat, $\mathtt{sum}$ ar deveni negativ. Mutăm în schimb $r$ la $l$, ca fereastra goală să înceapă de la următorul indice.}
 \end{frame}
 
-\begin{frame}{Numărul de secvențe cu suma $\geq K$}
-  \textbf{Problemă:} câte secvențe $[l, r]$ au $a[l] + \ldots + a[r] \geq K$? (elemente pozitive)
-
-  \smallskip
-  Extindem $r$ cât e nevoie \textemdash{} căutăm cel mai mic $r$ pentru care suma $\geq K$.
-  Secvențele $[l, r],\, [l, r{+}1],\, \ldots,\, [l, n]$ sunt valide.
-
-  \smallskip
-  Adăugăm $n - r + 1$ la contor, apoi eliminăm $a[l]$ și avansăm $l$.
-
-  \smallskip
-  \textbf{Observație:} se poate calcula și ca $\dfrac{n(n+1)}{2} - cnt_{< K}$, unde $cnt_{< K}$ = nr.\ secvențe cu suma $< K$.
+\begin{frame}{Secvențe cu suma $\geq K$}
+  \begin{intrebare}
+    Câte secvențe $[l, r]$ au suma cel puțin $K$ (elemente pozitive)? Cum schimbăm ideea de la suma $\leq K$?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Cu $l$ fixat, extindem $r$ cât e nevoie: căutăm cel mai mic $r$ cu suma $\geq K$
+    \item<2-> Atunci $[l, r], [l, r{+}1], \ldots, [l, n]$ sunt toate valide: $n - r + 1$ secvențe
+    \item<3-> Apoi scoatem $a[l]$ și avansăm $l$; $r$ nu se întoarce, pentru că suma lui $[l{+}1, r]$ e mai mică decât cea a lui $[l, r]$
+  \end{itemize}
+  \begin{remarca}<4->{Alternativă}
+    Numărul total de secvențe este $\frac{n(n+1)}{2}$. Răspunsul poate fi calculat și ca $\frac{n(n+1)}{2}$ minus numărul secvențelor cu suma $< K$.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile]{Implementare \textemdash{} Numărul de secvențe cu suma $\geq K$}
+\begin{frame}[fragile]{Secvențe cu suma $\geq K$: implementare}
   \begin{lstlisting}
 long long answer = 0, sum = 0;
 for (int l = 1, r = 0; l <= n; ++l) {
@@ -410,56 +459,69 @@ for (int l = 1, r = 0; l <= n; ++l) {
     while (r + 1 <= n && sum < K) {
         sum += a[++r];
     }
-    // toate secventele [l, r], [l, r + 1],
-    // ..., [l, n] sunt valide
+    // [l, r], [l, r + 1], ..., [l, n] sunt valide
     if (sum >= K) {
         answer += n - r + 1;
     }
-    // eliminam l din secventa
+    // eliminam a[l] din fereastra
     sum -= a[l];
 }
   \end{lstlisting}
+  \begin{intrebare}
+    De ce testăm \texttt{sum >= K} înainte să adunăm la \texttt{answer}? Când nu există niciun $r$ potrivit pentru un anumit $l$?
+  \end{intrebare}
+  \uncover<2->{Dacă $r = n$ și suma lui $[l, n]$ este tot $< K$, niciun capăt drept nu merge pentru acest $l$ și nu adăugăm nimic. Pentru $K > 0$, la scădere fereastra conține mereu cel puțin un element, deci $\mathtt{sum}$ nu devine negativ.}
 \end{frame}
 
 % ================================================================
 \section{Sliding Window}
 
-\begin{frame}{Sliding Window}
-  \textbf{Sliding Window}: fereastra are mereu exact $k$ elemente consecutive.
-
-  \begin{block}{Exemplu}
-    Suma maximă a $k$ elemente consecutive din $a[1 \ldots n]$.
-  \end{block}
-
+\begin{frame}{Fereastra glisantă}
+  La \textbf{Sliding Window} fereastra are mereu exact $k$ elemente consecutive. Vrem suma maximă a $k$ elemente consecutive din $a[1 \ldots n]$.
+  \begin{intrebare}
+    Cum trecem de la fereastra $[r{-}k, r{-}1]$ la fereastra $[r{-}k{+}1, r]$ fără să adunăm din nou toate cele $k$ elemente?
+  \end{intrebare}
+  \begin{center}
+  \begin{tikzpicture}
+  \matrix[mx, nodes={minimum size=0.55cm, text width=0.55cm}] (m) {
+    $i$ \& 1 \& 2 \& 3 \& 4 \& 5 \& 6 \\
+    $a$ \& 4 \& 2 \& 7 \& 1 \& 5 \& 3 \\
+  };
+  \draw[thick, igOchre] (m-2-2.north west) rectangle (m-2-4.south east);
+  \only<2->{\draw[thick, igMarine] (m-2-3.north west) rectangle (m-2-5.south east);}
+  \end{tikzpicture}
+  \end{center}
   \begin{itemize}
-    \item Calculăm suma primei ferestre $[1, k]$
-    \item La fiecare pas: adăugăm $a[r]$, scoatem $a[r-k]$
-    \item Actualizăm maximul \textemdash{} fără a recalcula de la zero
+    \item<2-> Fereastra $[1, 3]$ are suma $13$; fereastra $[2, 4]$ iese $a[1]$ și intră $a[4]$: $13 - 4 + 1 = 10$
+    \item<2-> Actualizăm suma în $O(1)$: adunăm elementul nou, scădem pe cel care iese
   \end{itemize}
-
-  \smallskip
-  Fiecare element e adăugat și scos o singură dată $\Rightarrow$ $O(n)$.
+  \begin{remarca}<3->{Complexitate}
+    Fiecare element intră și iese o singură dată: $O(n)$ în total.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile, shrink]{Implementare \textemdash{} Sliding Window}
+\begin{frame}[fragile]{Sliding Window: implementare}
   \begin{lstlisting}
-const int nmax = 100000;
-int a[nmax + 1];
-int n, k;
-
-long long suma = 0, maxSuma = 0;
-for (int i = 1; i <= k; i++) {
+long long suma = 0, maxSuma;
+for (int i = 1; i <= k; i++) {     // prima fereastra
     suma += a[i];
 }
 maxSuma = suma;
 
 for (int r = k + 1; r <= n; r++) {
-    suma += a[r] - a[r - k]; // adaugam dreapta, scoatem stanga
+    suma += a[r] - a[r - k];       // intra a[r], iese a[r - k]
     if (suma > maxSuma) {
         maxSuma = suma;
     }
 }
   \end{lstlisting}
+  \begin{intrebare}
+    Ce presupune acest cod despre $k$ și $n$? Cum ne dăm seama dacă fereastra are lungime fixă sau variabilă într-o problemă?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Presupune $k \leq n$; pentru $k > n$ nu există nicio fereastră
+    \item<2-> Lungime fixă: enunțul spune ``$k$ elemente consecutive''. Lungime variabilă: avem o condiție pe sumă sau pe conținut, ca la Two Pointers
+  \end{itemize}
 \end{frame}
 
 % ================================================================
@@ -471,62 +533,72 @@ for (int r = k + 1; r <= n; r++) {
     \toprule
     Tehnică & Complexitate & Condiție \\
     \midrule
-    Interclasare           & $O(n+m)$ & ambii sortați \\
-    Operații cu mulțimi    & $O(n+m)$ & ambii sortați \\
-    Pointeri din capete      & $O(n)$   & vector sortat \\
-    Pointeri în același sens & $O(n)$   & elemente pozitive \\
-    Sliding Window     & $O(n)$   & \textemdash{} \\
+    Interclasare               & $O(n+m)$ & ambii vectori sortați \\
+    Reuniune, intersecție, diferență & $O(n+m)$ & sortați, fără duplicate \\
+    Two Pointers din capete    & $O(n)$   & vector sortat \\
+    Two Pointers în același sens & $O(n)$ & elemente pozitive \\
+    Sliding Window             & $O(n)$   & fereastră de lungime fixă \\
     \bottomrule
   \end{tabular}
   \end{center}
-
   \begin{itemize}
-    \item Cheia: nici un indice nu dă înapoi
+    \item Cheia tuturor: niciun indice nu se întoarce, deci fiecare element este vizitat de un număr constant de ori
+    \item Interclasarea și operațiile cu mulțimi: doi indici, câte unul pe fiecare vector
+    \item Two Pointers: doi indici pe același vector
   \end{itemize}
 \end{frame}
 
-% ================================================================
-\section{Resurse}
-
-\begin{frame}{Resurse}
-  \begin{itemize}\itemsep6pt
-    \item \href{https://www.pbinfo.ro/articole/5588/interclasarea-tablourilor}{\textbf{pbinfo.ro}} \textemdash{} Interclasarea tablourilor (RO)
-    \item \href{https://old.algogenius.ro/two-pointers/}{\textbf{AlgoGenius}} \textemdash{} Tehnica Two Pointers (RO)
-    \item \href{https://usaco.guide/silver/two-pointers?lang=cpp}{\textbf{USACO Guide}} \textemdash{} Two Pointers (EN)
-    \item \href{https://cdn.sepi.ro/infobits-f1.pdf}{\textbf{Infobits Academy F1}} \textemdash{} p. 79 (RO)
-    \item \href{https://cses.fi/book/book.pdf}{\textbf{Competitive Programmer's Handbook}} \textemdash{} cap. 8 (EN)
-  \end{itemize}
-\end{frame}
-
-% ================================================================
-\section{Probleme de antrenament}
-
-\begin{frame}{Probleme de antrenament \textemdash{} Interclasare}
-  \begin{block}{Interclasare}
-    \begin{itemize}\footnotesize\itemsep0pt
-      \item \href{https://www.pbinfo.ro/probleme/241/interclasare}{\textbf{Interclasare}} \textcolor{gray}{(pbinfo \#241)}
-      \item \href{https://www.pbinfo.ro/probleme/250/interclasare1}{\textbf{Interclasare1}} \textcolor{gray}{(pbinfo \#250)}
-      \item \href{https://www.pbinfo.ro/probleme/530/multimi1}{\textbf{Multimi1}} \textcolor{gray}{(pbinfo \#530)}
-    \end{itemize}
+\begin{frame}{Probleme de antrenament}
+  \begin{block}{Ușoare}
+    \begin{enumerate}\itemsep0pt
+      \item \href{https://code.algolymp.com/problems/1065}{\textbf{Union and Intersection of Sorted Sets}}
+            \textcolor{gray}{(AlgoCode \#1065)}
+      \item \href{https://code.algolymp.com/problems/4206}{\textbf{Merge Sorted Arrays without Duplicates}}
+            \textcolor{gray}{(AlgoCode \#4206)}
+      \item \href{https://code.algolymp.com/problems/4354}{\textbf{Pair Stream Merge}}
+            \textcolor{gray}{(AlgoCode \#4354)}
+      \item \href{https://code.algolymp.com/problems/1545}{\textbf{Largest Three-Digit Block}}
+            \textcolor{gray}{(AlgoCode \#1545)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Medii}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{4}
+      \item \href{https://code.algolymp.com/problems/1064}{\textbf{Cob and Apple Snack Sums}}
+            \textcolor{gray}{(AlgoCode \#1064)}
+      \item \href{https://code.algolymp.com/problems/4277}{\textbf{Pair Sum Window Count}}
+            \textcolor{gray}{(AlgoCode \#4277)}
+      \item \href{https://code.algolymp.com/problems/1233}{\textbf{Minimum Covering Substring}}
+            \textcolor{gray}{(AlgoCode \#1233)}
+      \item \href{https://code.algolymp.com/problems/219}{\textbf{ausoara}}
+            \textcolor{gray}{(AlgoCode \#219 · ONI 2013 XI-XII)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Grele}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{8}
+      \item \href{https://code.algolymp.com/problems/503}{\textbf{secvmin}}
+            \textcolor{gray}{(AlgoCode \#503 · ONI 2023 VII)}
+      \item \href{https://code.algolymp.com/problems/417}{\textbf{culori}}
+            \textcolor{gray}{(AlgoCode \#417 · Info-Oltenia 2020 V-VI)}
+      \item \href{https://code.algolymp.com/problems/630}{\textbf{Mapat}}
+            \textcolor{gray}{(AlgoCode \#630 · ONI 2026 VII)}
+      \item \href{https://code.algolymp.com/problems/4}{\textbf{bancnote}}
+            \textcolor{gray}{(AlgoCode \#4)}
+    \end{enumerate}
   \end{block}
 \end{frame}
 
-\begin{frame}{Probleme de antrenament \textemdash{} Two Pointers}
-  \begin{enumerate}\footnotesize\itemsep2pt
-    \item \href{https://code.algolymp.com/problems/4277}{\textbf{Pair Sum Window Count}}
-          \textcolor{gray}{(AlgoCode \#4277)}
-    \item \href{https://cses.fi/problemset/task/1640}{\textbf{Sum of Two Values}}
-          \textcolor{gray}{(CSES \#1640)}
-    \item \href{https://code.algolymp.com/problems/1747}{\textbf{palindrom}}
-          \textcolor{gray}{(AlgoCode \#1747 $\cdot$ OJI 2023 VII)}
-    \item \href{https://code.algolymp.com/problems/503}{\textbf{secvmin}}
-          \textcolor{gray}{(AlgoCode \#503 $\cdot$ ONI 2023 VII)}
-    \item \href{https://code.algolymp.com/problems/630}{\textbf{Mapat}}
-          \textcolor{gray}{(AlgoCode \#630 $\cdot$ ONI 2026 VII)}
-    \item \href{https://code.algolymp.com/problems/2373}{\textbf{criptografie}}
-          \textcolor{gray}{(AlgoCode \#2373 $\cdot$ ONI 2019 VIII)}
-    \item \href{https://code.algolymp.com/problems/3072}{\textbf{kmajo}}
-          \textcolor{gray}{(AlgoCode \#3072 $\cdot$ ONI 2024 VIII)}
+\begin{frame}{Resurse}
+  \begin{enumerate}
+    \item \href{https://www.pbinfo.ro/articole/5588/interclasarea-tablourilor}{\textbf{pbinfo.ro}}
+          \textemdash{} Interclasarea tablourilor (RO)
+    \item \href{https://old.algogenius.ro/two-pointers/}{\textbf{AlgoGenius}}
+          \textemdash{} Tehnica Two Pointers (RO)
+    \item \href{https://usaco.guide/silver/two-pointers?lang=cpp}{\textbf{USACO Guide}}
+          \textemdash{} Two Pointers (EN)
+    \item \href{https://cdn.sepi.ro/infobits-f1.pdf}{\textbf{Infobits Academy F1}}
+          \textemdash{} p. 79 (RO)
+    \item \href{https://cses.fi/book/book.pdf}{\textbf{Competitive Programmer's Handbook}}
+          \textemdash{} cap. 8 (EN)
   \end{enumerate}
 \end{frame}
 
