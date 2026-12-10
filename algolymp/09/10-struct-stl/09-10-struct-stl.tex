@@ -15,7 +15,7 @@
 % funcțiile din STL folosite în lecție colorate ca a doua clasă de cuvinte
 \lstset{basicstyle=\ttfamily\small, columns=fixed, keepspaces=true,
         aboveskip=3pt, belowskip=3pt, xleftmargin=0.6em, xrightmargin=0.3em,
-        morekeywords=[2]{cin,cout,getline,find,swap,max,min,sort,vector,pair,make_pair,set,map,unique,lower_bound,upper_bound}, keywordstyle=[2]\color{igSlate}}
+        morekeywords=[2]{cin,cout,getline,find,stack,queue,deque,multiset,priority_queue,swap,max,min,sort,vector,pair,make_pair,set,map,unique,lower_bound,upper_bound}, keywordstyle=[2]\color{igSlate}}
 
 % Mod interactiv: întrebarea apare prima, apoi soluția se dezvăluie pe bucăți
 % (\item<2->, \uncover<3->{...}, \begin{remarca}<4->{Concluzie}); hint-ul se
@@ -361,12 +361,11 @@ sort(v.begin(), v.end(),
   \end{tabular}
   \end{center}
   \begin{intrebare}
-    Ce container alegeți pentru: (a) numărul de apariții al fiecărui cuvânt; (b) cuvintele distincte în ordine alfabetică; (c) verificarea parantezelor; (d) cererile servite în ordinea sosirii?
+    Pe care dintre aceste containere le-ați folosit deja? Ce credeți că deosebește categoriile între ele?
   \end{intrebare}
-  \begin{itemize}\itemsep1pt
-    \item<2-> (a) \texttt{map<string,int>} \qquad (b) \texttt{set<string>}
-    \item<2-> (c) \texttt{stack} \qquad (d) \texttt{queue}
-  \end{itemize}
+  \begin{remarca}<2->{Plan}
+    Le vedem pe rând, fiecare pe o problemă în care el este alegerea potrivită. La final avem o listă de întrebări de alegere și un test.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}[fragile]{Algoritmi uzuali}
@@ -510,6 +509,50 @@ cout << *s.rbegin();            // 14, cel mai mare element
   \end{itemize}
 \end{frame}
 
+\begin{frame}[fragile]{\texttt{set} în practică: ID-uri distincte}
+  \textbf{Problemă.} Poarta școlii scanează ID-ul fiecărui elev care intră, cu repetări (un elev poate ieși și reintra). Câți elevi diferiți au intrat și care sunt ID-urile lor, în ordine crescătoare? ID-urile ajung până la $10^9$. Exemplu de intrare: \texttt{7 3 7 9 3}.
+  \begin{intrebare}
+    De ce nu merge un tablou \texttt{bool vazut[]}? Ce alt container ar rezolva problema?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+set<int> ids;
+int x;
+while (cin >> x)
+    ids.insert(x);            // un ID repetat e ignorat
+cout << ids.size() << "\n";   // 3
+for (int id : ids) cout << id << " ";   // 3 7 9
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> Pentru intrarea \texttt{7 3 7 9 3} setul devine pe rând $\{7\}$, $\{3,7\}$, $\{3,7\}$, $\{3,7,9\}$, $\{3,7,9\}$
+    \item<3-> Un tablou ar avea $10^9$ poziții, prea mult; un \texttt{vector} ar păstra și duplicatele. \texttt{set} păstrează doar valorile distincte și le dă \textbf{deja sortate}
+  \end{itemize}
+  \begin{remarca}<4->{Când}
+    \texttt{set}: valori distincte, ordine crescătoare, întrebarea „a mai apărut?”.
+  \end{remarca}
+\end{frame}
+
+\begin{frame}[fragile]{\texttt{multiset} în practică: prețurile de pe raft}
+  \textbf{Problemă.} Un magazin ține prețurile produselor de pe raft; pot exista prețuri egale. Se vinde mereu cel mai ieftin produs, iar uneori se retrage \emph{un singur} produs cu un preț dat.
+  \begin{intrebare}
+    De ce nu un \texttt{set}? Ce face \texttt{erase(5)} dacă prețul $5$ apare de două ori?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+multiset<int> pret = {5, 2, 5, 5};     // {2, 5, 5, 5}
+cout << *pret.begin();       // 2, cel mai ieftin
+pret.erase(pret.begin());    // vindem un produs: {5, 5, 5}
+pret.erase(pret.find(5));    // scoatem O SINGURA bucata: {5, 5}
+pret.erase(5);               // scoate TOATE aparitiile: {}
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> Un \texttt{set} ar fi păstrat un singur $5$, deci am fi pierdut un produs
+    \item<3-> \texttt{erase(valoare)} șterge \textbf{toate} copiile; pentru una singură dăm un iterator: \texttt{erase(pret.find(5))}, după ce verificăm că \texttt{find} nu a întors \texttt{end()}
+  \end{itemize}
+\end{frame}
+
 \begin{frame}[fragile]{\texttt{map}: cheie $\rightarrow$ valoare}
   \begin{lstlisting}
 map<string, int> freq;
@@ -549,6 +592,32 @@ for (auto& p : freq)
   \end{itemize}
 \end{frame}
 
+\begin{frame}[fragile]{\texttt{map} în practică: frecvența cuvintelor}
+  \textbf{Problemă.} Se citesc cuvinte până la sfârșitul intrării. Care cuvânt apare cel mai des și de câte ori?
+  \begin{intrebare}
+    Pentru numere puteam folosi un tablou de frecvențe \texttt{fr[x]++}. De ce nu merge pentru cuvinte?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+map<string, int> fr;
+string w;
+while (cin >> w)
+    fr[w]++;                      // cheia nou creata incepe de la 0
+string best;  int mx = 0;
+for (auto& p : fr)
+    if (p.second > mx) { mx = p.second; best = p.first; }
+cout << best << " " << mx;
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep0pt
+    \item<3-> Pentru \texttt{ana ion ana dan ana ion} harta devine $\{$ana: $3$, dan: $1$, ion: $2\}$ și răspunsul este \texttt{ana 3}
+    \item<3-> Cuvintele nu pot fi indici de tablou, dar \texttt{map} le folosește drept chei. La egalitate rămâne primul în ordine alfabetică (\texttt{>} strict)
+  \end{itemize}
+  \begin{remarca}<4->{Când}
+    \texttt{map}: o valoare pentru fiecare cheie (frecvență, notă, preț).
+  \end{remarca}
+\end{frame}
+
 \begin{frame}[fragile]{\texttt{unordered\_set} și \texttt{unordered\_map}}
   \begin{columns}[T]
     \column{0.47\textwidth}
@@ -581,45 +650,111 @@ um["a"] = 1;
   \uncover<2->{Dacă avem nevoie de ordine sau de \texttt{lower\_bound}, \texttt{set}/\texttt{map}. Dacă contează doar existența sau numărarea, \texttt{unordered\_*} e mai rapid în medie, dar poate fi încetinit de teste construite special; la concurs \texttt{set}/\texttt{map} sunt alegerea sigură.}
 \end{frame}
 
-\begin{frame}[fragile]{\texttt{stack}, \texttt{queue}, \texttt{deque}}
+
+\begin{frame}[fragile]{\texttt{stack} și \texttt{queue}}
   \begin{columns}[T]
-    \column{0.31\textwidth}
-    \textbf{\texttt{stack}} (LIFO)
-    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+    \column{0.46\textwidth}
+    \textbf{\texttt{stack}} (LIFO: ultimul intrat iese primul)
+    \begin{lstlisting}
 stack<int> st;
 st.push(3);
 st.push(7);
-st.top();   // 7
-st.pop();
-st.top();   // 3
+st.top();     // 7
+st.pop();     // scoate 7
+st.empty();   // false
+st.size();    // 1
     \end{lstlisting}
 
-    \column{0.31\textwidth}
-    \textbf{\texttt{queue}} (FIFO)
-    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+    \column{0.46\textwidth}
+    \textbf{\texttt{queue}} (FIFO: primul intrat iese primul)
+    \begin{lstlisting}
 queue<int> q;
 q.push(3);
 q.push(7);
-q.front();  // 3
-q.pop();
-q.front();  // 7
-    \end{lstlisting}
-
-    \column{0.31\textwidth}
-    \textbf{\texttt{deque}}
-    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
-deque<int> d;
-d.push_back(3);
-d.push_front(1);
-// [1, 3]
-d.pop_back();
-d.pop_front();
+q.front();    // 3
+q.pop();      // scoate 3
+q.empty();    // false
+q.back();     // 7
     \end{lstlisting}
   \end{columns}
   \begin{intrebare}
     Dacă punem $3$, $7$, $5$ pe rând, în ce ordine ies din \texttt{stack}? Dar din \texttt{queue}?
   \end{intrebare}
-  \uncover<2->{\texttt{stack}: $5, 7, 3$ (ultimul intrat iese primul). \texttt{queue}: $3, 7, 5$ (primul intrat iese primul). \texttt{deque} permite inserare și ștergere la ambele capete, toate în $O(1)$. \texttt{pop}, \texttt{top} sau \texttt{front} pe un container gol sunt erori.}
+  \uncover<2->{\texttt{stack}: $5, 7, 3$. \texttt{queue}: $3, 7, 5$. \texttt{top}, \texttt{front}, \texttt{back} și \texttt{pop} pe un container gol sunt erori, deci verificăm mai întâi \texttt{empty()}.}
+\end{frame}
+
+\begin{frame}[fragile]{\texttt{stack} în practică: anulare (undo)}
+  \textbf{Problemă.} Un editor primește comenzi: \texttt{+ cuvant} adaugă un cuvânt, \texttt{-} anulează ultima adăugare (dacă mai există ceva de anulat). Câte cuvinte rămân la final?
+  \begin{intrebare}
+    Care dintre adăugări trebuie anulată mereu prima? De ce ne ajută o stivă?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+stack<string> st;
+string cmd, w;
+while (cin >> cmd) {
+    if (cmd == "+") { cin >> w; st.push(w); }
+    else if (!st.empty()) st.pop();     // "-" anuleaza ultimul
+}
+cout << st.size();
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> Pentru \texttt{+ a + b - + c} stiva devine $[a]$, $[a,b]$, $[a]$, $[a,c]$, deci rămân $2$ cuvinte
+    \item<3-> Se anulează mereu \textbf{ultima} acțiune, exact regula „ultimul intrat iese primul”. Un \texttt{vector} cu \texttt{push\_back}/\texttt{pop\_back} ar merge la fel, dar \texttt{stack} spune clar că ne interesează doar vârful și nu ne lasă să atingem alte elemente
+  \end{itemize}
+  \begin{remarca}<4->{Când}
+    \texttt{stack}: anulări, parcurgeri înapoi, perechi care se închid (paranteze), ce a apărut ultimul se rezolvă primul.
+  \end{remarca}
+\end{frame}
+
+\begin{frame}[fragile]{\texttt{queue} în practică: ghișeu cu timp limitat}
+  \textbf{Problemă.} La un ghișeu fiecare client primește câte $2$ minute. Dacă nu a terminat, trece la \emph{sfârșitul} cozii cu timpul rămas. În ce ordine termină clienții, dacă au nevoie de $5$, $2$ și $3$ minute?
+  \begin{intrebare}
+    Cine este servit primul? Unde ajunge un client care nu a terminat?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+queue<pair<int,int>> q;            // (numar client, timp ramas)
+int t, i = 0;
+while (cin >> t) q.push({++i, t});
+while (!q.empty()) {
+    pair<int,int> c = q.front();  q.pop();
+    if (c.second > 2) { c.second -= 2; q.push(c); }  // la coada
+    else cout << c.first << " ";                     // gata
+}
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> Cu timpii $5, 2, 3$ se afișează \texttt{2 3 1}: clientul $2$ termină din prima rundă, apoi $3$, apoi $1$
+    \item<3-> Cine a așteptat cel mai mult este servit primul (FIFO), iar cine nu termină se pune la coadă, la final
+  \end{itemize}
+  \begin{remarca}<4->{Când}
+    \texttt{queue}: servire în ordinea sosirii, simulări cu rotație, parcurgeri pe niveluri (le vom folosi la grafuri).
+  \end{remarca}
+\end{frame}
+
+\begin{frame}[fragile]{\texttt{deque} în practică: cărți de la ambele capete}
+  \textbf{Problemă.} Pe masă sunt cărțile $4, 9, 2, 7$ în linie. La fiecare pas luăm cartea mai mare dintre cele două capete (la egalitate, pe cea din stânga). În ce ordine sunt luate cărțile?
+  \begin{intrebare}
+    Ce operații cerem containerului? De ce nu ajunge un \texttt{stack} sau un \texttt{queue}?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+deque<int> d = {4, 9, 2, 7};
+while (!d.empty()) {
+    if (d.front() >= d.back()) {
+        cout << d.front() << " ";  d.pop_front();
+    } else {
+        cout << d.back() << " ";   d.pop_back();
+    }
+}                                  // 7 4 9 2
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> Capetele sunt $4$ și $7$: luăm $7$; apoi $4$ și $2$: luăm $4$; apoi $9$ și $2$: luăm $9$; rămâne $2$
+    \item<3-> Avem nevoie de \textbf{ambele capete}: \texttt{front}, \texttt{back}, \texttt{pop\_front}, \texttt{pop\_back}, plus \texttt{push\_front} și \texttt{push\_back}, toate în $O(1)$. Un \texttt{stack} vede doar un capăt, un \texttt{queue} scoate doar din față
+  \end{itemize}
 \end{frame}
 
 \begin{frame}[fragile]{\texttt{priority\_queue}}
@@ -642,26 +777,30 @@ priority_queue<int, vector<int>, greater<int>> pq_min;
   \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{\texttt{tuple} și \texttt{bitset}}
-  \begin{lstlisting}
-tuple<int, string, double> t = make_tuple(1, "abc", 3.14);
-get<0>(t);   // 1
-get<1>(t);   // "abc"
-get<2>(t);   // 3.14
-
-bitset<8> b("10110101");
-b.count();   // 5 (biti de 1)
-b.set(1);    // bitul 1 devine 1 (de la dreapta)
-b[3];        // acces la bit
-  \end{lstlisting}
+\begin{frame}[fragile]{\texttt{priority\_queue} în practică: sarcini urgente}
+  \textbf{Problemă.} Pe parcursul zilei apar sarcini cu o prioritate (număr mare = urgent). Comanda \texttt{add p} adaugă o sarcină, comanda \texttt{do} rezolvă și afișează cea mai urgentă dintre cele aflate în așteptare.
   \begin{intrebare}
-    Când am prefera \texttt{tuple} în loc de \texttt{pair}? Când am prefera un \texttt{struct} cu nume în loc de \texttt{tuple}?
+    De ce nu putem sorta o singură dată sarcinile și apoi să le luăm pe rând?
   \end{intrebare}
-  \begin{itemize}
-    \item<2-> \texttt{tuple} reține oricâte valori (\texttt{pair} doar două) și se compară lexicografic, deci se sortează direct
-    \item<2-> Dacă datele au sens (nume, scor, vârstă), un \texttt{struct} cu câmpuri numite se citește mai ușor decât \texttt{get<2>(t)}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+priority_queue<int> pq;
+string cmd;  int p;
+while (cin >> cmd) {
+    if (cmd == "add") { cin >> p; pq.push(p); }
+    else if (!pq.empty()) { cout << pq.top() << "\n"; pq.pop(); }
+}
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> Pentru \texttt{add 3, add 8, do, add 5, do, do} se afișează $8$, $5$, $3$: după \texttt{add 5} sarcina nouă trece în fața lui $3$
+    \item<3-> Sarcinile apar \emph{pe parcurs}, iar o sortare făcută la început nu le vede; resortarea după fiecare \texttt{add} ar costa $O(n \log n)$ de fiecare dată, pe când \texttt{push} costă $O(\log n)$
   \end{itemize}
+  \begin{remarca}<4->{Când}
+    \texttt{priority\_queue}: mereu ne trebuie cel mai mare (sau mic) element dintre cele curente, iar elementele se adaugă între timp.
+  \end{remarca}
 \end{frame}
+
 
 \begin{frame}[fragile]{Citire rapidă, \texttt{getline} și \texttt{find}}
   \begin{lstlisting}
@@ -686,21 +825,51 @@ if (it != m.end())
   \end{itemize}
 \end{frame}
 
+\begin{frame}{Când folosesc ce?}
+  \begin{intrebare}
+    Ai o problemă nouă. Ce întrebări îți pui, pe rând, ca să alegi containerul?
+  \end{intrebare}
+  \begin{enumerate}\itemsep2pt
+    \item<2-> Contează \textbf{poziția} (al $i$-lea element) sau ordinea de intrare? $\rightarrow$ \texttt{vector}
+    \item<3-> Vreau valori \textbf{distincte}, ordonate, „a mai apărut?” $\rightarrow$ \texttt{set}; cu duplicate $\rightarrow$ \texttt{multiset}
+    \item<4-> Asociez o \textbf{valoare unei chei} (frecvență, notă, listă) $\rightarrow$ \texttt{map}
+    \item<5-> Nu am nevoie de ordine, doar de viteză $\rightarrow$ \texttt{unordered\_*}
+    \item<6-> Scot elementul adăugat \textbf{ultimul} $\rightarrow$ \texttt{stack}; \textbf{primul} $\rightarrow$ \texttt{queue}; de la \textbf{ambele capete} $\rightarrow$ \texttt{deque}
+    \item<7-> Scot mereu cel mai \textbf{mare (mic)} dintre cele curente, iar elemente noi apar între timp $\rightarrow$ \texttt{priority\_queue}
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Test: ce container alegi?}
+  \begin{intrebare}
+    Alege containerul potrivit pentru fiecare situație.
+  \end{intrebare}
+  \begin{enumerate}[(a)]\itemsep2pt
+    \item Numărul de apariții al fiecărui nume dintr-o listă \uncover<2->{$\rightarrow$ \texttt{map<string,int>}}
+    \item ID-urile distincte primite, în ordine crescătoare \uncover<3->{$\rightarrow$ \texttt{set<int>}}
+    \item Butonul „Înapoi” al unui browser \uncover<4->{$\rightarrow$ \texttt{stack}}
+    \item Cererile servite în ordinea sosirii \uncover<5->{$\rightarrow$ \texttt{queue}}
+    \item Mereu cea mai mare dintre notele rămase, cu note noi care sosesc \uncover<6->{$\rightarrow$ \texttt{priority\_queue}}
+    \item Prețuri cu duplicate; se vinde cel mai mic sau se retrage un preț dat \uncover<7->{$\rightarrow$ \texttt{multiset}}
+    \item Un șir din care scoatem elemente de la ambele capete \uncover<8->{$\rightarrow$ \texttt{deque}}
+  \end{enumerate}
+\end{frame}
+
 % ================================================================
 \section{Recapitulare}
 
 \begin{frame}{Recapitulare}
   \begin{center}
-  \begin{tabular}{ll}
+  \footnotesize
+  \begin{tabular}{lll}
     \toprule
-    Operație & Complexitate \\
+    Structură & Când o alegi & Cost \\
     \midrule
-    \texttt{vector}: \texttt{v[i]}, \texttt{push\_back} (în medie) & $O(1)$ \\
-    \texttt{sort} pe $n$ elemente & $O(n \log n)$ \\
-    \texttt{set}, \texttt{map}: \texttt{insert}, \texttt{find}, \texttt{erase}, \texttt{lower\_bound} & $O(\log n)$ \\
-    \texttt{unordered\_set}, \texttt{unordered\_map} (în medie) & $O(1)$ \\
-    \texttt{stack}, \texttt{queue}, \texttt{deque}: adăugare și scoatere de element & $O(1)$ \\
-    \texttt{priority\_queue}: \texttt{push}, \texttt{pop} / \texttt{top} & $O(\log n)$ / $O(1)$ \\
+    \texttt{vector}, \texttt{sort} & poziții, adăugare la final & $O(1)$; sortare $O(n \log n)$ \\
+    \texttt{set}, \texttt{multiset} & distincte (sau nu), ordonate, „există?” & $O(\log n)$, puțini pași \\
+    \texttt{map} & cheie $\rightarrow$ valoare, frecvențe & $O(\log n)$ \\
+    \texttt{unordered\_*} & existență/frecvențe, fără ordine & $O(1)$ în medie \\
+    \texttt{stack}, \texttt{queue}, \texttt{deque} & ultimul / primul / ambele capete & $O(1)$ \\
+    \texttt{priority\_queue} & cel mai mare (mic) curent & $O(\log n)$; \texttt{top} $O(1)$ \\
     \bottomrule
   \end{tabular}
   \end{center}
@@ -762,6 +931,27 @@ if (it != m.end())
     \item \href{https://usaco.guide/gold/custom-cpp-stl}{\textbf{USACO Guide}} \textemdash{} Custom Comparators (EN)
     \item \href{https://cses.fi/book/book.pdf}{\textbf{Competitive Programmer's Handbook}} \textemdash{} cap. 4 (EN)
   \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile]{\texttt{tuple} și \texttt{bitset} (opțional)}
+  \begin{lstlisting}
+tuple<int, string, double> t = make_tuple(1, "abc", 3.14);
+get<0>(t);   // 1
+get<1>(t);   // "abc"
+get<2>(t);   // 3.14
+
+bitset<8> b("10110101");
+b.count();   // 5 (biti de 1)
+b.set(1);    // bitul 1 devine 1 (de la dreapta)
+b[3];        // acces la bit
+  \end{lstlisting}
+  \begin{intrebare}
+    Când am prefera \texttt{tuple} în loc de \texttt{pair}? Când am prefera un \texttt{struct} cu nume în loc de \texttt{tuple}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> \texttt{tuple} reține oricâte valori (\texttt{pair} doar două) și se compară lexicografic, deci se sortează direct
+    \item<2-> Dacă datele au sens (nume, scor, vârstă), un \texttt{struct} cu câmpuri numite se citește mai ușor decât \texttt{get<2>(t)}
+  \end{itemize}
 \end{frame}
 
 \end{document}
