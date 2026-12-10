@@ -1,794 +1,767 @@
-﻿\documentclass{beamer}
-\usetheme{metropolis}
-\usepackage{../../../resources/themes/algolymp-classic}
-\usepackage{colortbl}
+% ================================================================
+% O singură sursă, două PDF-uri (compilează fiecare de două ori):
+%
+%   La clasă (interactiv, soluția se dezvăluie pe bucăți):
+%     pdflatex -jobname=09-10-struct-stl-interactive 09-10-struct-stl.tex
+%
+%   Compact (toți pașii într-un singur slide, pentru elevi / README):
+%     pdflatex -jobname=09-10-struct-stl "\PassOptionsToClass{handout}{beamer}\input{09-10-struct-stl.tex}"
+% ================================================================
+\documentclass[9pt]{beamer}
+\usepackage{../../../resources/themes/algolymp-lesson}
+\usetikzlibrary{matrix}
 
-\newcommand{\beginnote}[1]{%
-  \vfill
-  {\footnotesize\textcolor{gray}{\textit{$\triangleright$ #1 (vezi slide-ul \emph{Resurse})}}}%
+% Cod: spații păstrate (comentariile rămân aliniate), indentare de 4 spații,
+% funcțiile din STL folosite în lecție colorate ca a doua clasă de cuvinte
+\lstset{basicstyle=\ttfamily\small, columns=fixed, keepspaces=true,
+        aboveskip=3pt, belowskip=3pt, xleftmargin=0.6em, xrightmargin=0.3em,
+        morekeywords=[2]{cin,cout,getline,find,swap,max,min,sort,vector,pair,make_pair,set,map,unique,lower_bound,upper_bound}, keywordstyle=[2]\color{igSlate}}
+
+% Mod interactiv: întrebarea apare prima, apoi soluția se dezvăluie pe bucăți
+% (\item<2->, \uncover<3->{...}, \begin{remarca}<4->{Concluzie}); hint-ul se
+% folosește doar unde elevii chiar trebuie împinși să se gândească.
+% Totul se afișează cumulativ: ce apare la pasul 2 rămâne vizibil după.
+\newenvironment<>{intrebare}{%
+  \begin{uncoverenv}#1%
+  \begin{block}{Întrebare}}{\end{block}\end{uncoverenv}}
+% Hint și remarcă: text inline cu etichetă colorată, fără cutie
+\newenvironment<>{hint}{%
+  \begin{uncoverenv}#1%
+  \par\textcolor{igMarine}{\textbf{Hint:}}\ }{\par\end{uncoverenv}}
+\newenvironment<>{remarca}[1]{%
+  \begin{uncoverenv}#2%
+  \par\smallskip\textcolor{igMarine}{\textbf{#1:}}\ }{\par\end{uncoverenv}}
+
+% Matrice desenate cu TikZ: prima linie și prima coloană sunt indicii (hd),
+% celelalte celule sunt albastre; zonele se colorează cu stilurile de mai jos.
+\tikzset{
+  mx/.style={matrix of nodes, nodes in empty cells, ampersand replacement=\&,
+    nodes={minimum size=0.46cm, text width=0.46cm, inner sep=0pt, align=center,
+           font=\footnotesize, fill=igBlue!16, execute at begin node={\vphantom{0}}},
+    row 1/.style={nodes={hd}}, column 1/.style={nodes={hd}},
+    row sep=2pt, column sep=2pt},
+  mn/.style={mx, row 1/.style={nodes={}}, column 1/.style={nodes={}}}, % fără indici
+  hd/.style={fill=none, font=\footnotesize\bfseries, text=igOchre!80!black},
+  cg/.style={fill=gray!25},      % celulă neutilizată / zero
+  zt/.style={fill=igBlue!40},    % zona luată în calcul
+  zp/.style={fill=igGreen!45},   % valoare adăugată / aleasă
+  zm/.style={fill=igOchre!55},   % valoare scăzută / eliminată
+  zl/.style={fill=igSlate!28}
 }
 
-\title{Tipuri de date non-omogene}
-\subtitle{Tipul struct $\cdot$ Structuri de date din STL}
-\author{Andrei Mihai Ciobanu}
-\institute{Algolymp Summer School}
+\title[Struct și STL]{Tipuri de date non-omogene}
+\subtitle{Tipul struct \texorpdfstring{$\cdot$}{·} Structuri de date din STL}
+\author[A. M. Ciobanu]{Andrei Mihai Ciobanu}
+\institute[Algolymp]{Algolymp Summer School}
 \date{}
-\titlegraphic{\includegraphics[width=4cm]{../../../resources/logos/algolymp.png}}
-\setbeamertemplate{frame footer}{Algolymp Summer School}
-\setbeamercolor{alerted text}{fg=red!70!black}
+\titlegraphic{\includegraphics[width=3cm]{../../../resources/logos/algolymp.png}}
 
+% ================================================================
 \begin{document}
 
-\begin{frame}[shrink]
-  \titlepage
-\end{frame}
-
-\begin{frame}{Cuprins}
-  \tableofcontents
-\end{frame}
+\igtitleslide
 
 % ================================================================
 \section{Tipul struct}
 
-\begin{frame}[shrink]{Problema: tablouri paralele}
+\begin{frame}{Problema: tablouri paralele}
+  Avem elevi cu nume, scor și vârstă, memorați în trei tablouri: \texttt{nume[]}, \texttt{scor[]}, \texttt{varsta[]}.
   \begin{center}
-  \begin{tikzpicture}[x=1.0cm, y=0.70cm]
-    % ZONA 1 (x=0..4.5): 3 tablouri separate
-    % ZONA 2 (x=4.5..6.0): separator "vs"
-    % ZONA 3 (x=6.0..10.0): vector<Student>  -- fara etichete atarnate spre stanga
-
-    % ===== ZONA 1: 3 tablouri separate =====
-    \node[font=\small\bfseries] at (2.15, 8.5) {3 tablouri separate};
-
-    % name[] — celule la x=1.7..4.5, centrate la 2.15 / 3.1 / 4.05
-    \node[font=\footnotesize, anchor=west] at (0, 7.5) {\texttt{name[]}};
-    \foreach \idx/\na in {0/Ion, 1/Ana, 2/Dan} {
-      \fill[blue!20]       (\idx*0.95+1.7, 7.25) rectangle (\idx*0.95+2.6, 7.75);
-      \draw[gray!60, thin] (\idx*0.95+1.7, 7.25) rectangle (\idx*0.95+2.6, 7.75);
-      \node[font=\tiny, gray]    at (\idx*0.95+2.15, 7.85) {[\idx]};
-      \node[font=\scriptsize]    at (\idx*0.95+2.15, 7.5)  {\na};
-    }
-    \node[font=\small, gray!80] at (2.15, 6.85) {$\vdots$};
-    \node[font=\tiny,  gray]    at (2.15, 6.55) {alte date};
-
-    % scor[]
-    \node[font=\footnotesize, anchor=west] at (0, 5.9) {\texttt{scor[]}};
-    \foreach \idx/\sval in {0/90, 1/95, 2/75} {
-      \fill[green!20]      (\idx*0.95+1.7, 5.65) rectangle (\idx*0.95+2.6, 6.15);
-      \draw[gray!60, thin] (\idx*0.95+1.7, 5.65) rectangle (\idx*0.95+2.6, 6.15);
-      \node[font=\tiny, gray]    at (\idx*0.95+2.15, 6.25) {[\idx]};
-      \node[font=\scriptsize]    at (\idx*0.95+2.15, 5.9)  {\sval};
-    }
-    \node[font=\small, gray!80] at (2.15, 5.25) {$\vdots$};
-    \node[font=\tiny,  gray]    at (2.15, 4.95) {alte date};
-
-    % varsta[]
-    \node[font=\footnotesize, anchor=west] at (0, 4.3) {\texttt{varsta[]}};
-    \foreach \idx/\va in {0/15, 1/14, 2/16} {
-      \fill[orange!20]     (\idx*0.95+1.7, 4.05) rectangle (\idx*0.95+2.6, 4.55);
-      \draw[gray!60, thin] (\idx*0.95+1.7, 4.05) rectangle (\idx*0.95+2.6, 4.55);
-      \node[font=\tiny, gray]    at (\idx*0.95+2.15, 4.65) {[\idx]};
-      \node[font=\scriptsize]    at (\idx*0.95+2.15, 4.3)  {\va};
-    }
-
-    % Cutii roșii în jurul elementului [0]
-    \draw[red!70, thick] (1.65, 7.2) rectangle (2.65, 7.8);
-    \draw[red!70, thick] (1.65, 5.6) rectangle (2.65, 6.2);
-    \draw[red!70, thick] (1.65, 4.0) rectangle (2.65, 4.6);
-
-    \node[font=\tiny, red!70!black, align=center] at (2.15, 3.3)
-      {elev[0]: date în\\3 zone de memorie!};
-
-    % ===== ZONA 2 (x=4.5..6.0): separator =====
-    \node[font=\large\bfseries] at (5.25, 6.7) {vs};
-
-    % ===== ZONA 3 (x=6.0..10.0): vector<Student> =====
-    % Etichetele v[i] sunt ÎNĂUNTRUL celulelor — nu atârnă spre stânga
-    \node[font=\small\bfseries] at (8.0, 8.5) {\texttt{vector<Student>}};
-
-    % Anteturi coloane
-    \node[font=\tiny, gray] at (6.8, 7.9) {name};
-    \node[font=\tiny, gray] at (8.0, 7.9) {scor};
-    \node[font=\tiny, gray] at (9.2, 7.9) {varsta};
-
-    % Rânduri struct
-    \foreach \idx/\na/\sval/\va in {0/Ion/90/15, 1/Ana/95/14, 2/Dan/75/16} {
-      \fill[blue!20]   (6.0, {7.25-\idx*1.5}) rectangle (7.6, {7.75-\idx*1.5});
-      \fill[green!20]  (7.6, {7.25-\idx*1.5}) rectangle (8.4, {7.75-\idx*1.5});
-      \fill[orange!20] (8.4, {7.25-\idx*1.5}) rectangle (10.0, {7.75-\idx*1.5});
-      \draw[gray!60, thin] (6.0, {7.25-\idx*1.5}) rectangle (10.0, {7.75-\idx*1.5});
-      \draw[gray!60, thin] (7.6, {7.25-\idx*1.5}) -- (7.6, {7.75-\idx*1.5});
-      \draw[gray!60, thin] (8.4, {7.25-\idx*1.5}) -- (8.4, {7.75-\idx*1.5});
-      % v[idx] în colțul stânga-sus al celulei name (înăuntru)
-      \node[font=\tiny, gray, anchor=north west]
-            at (6.03, {7.74-\idx*1.5}) {\texttt{v[\idx]}};
-      \node[font=\scriptsize] at (6.8, {7.5-\idx*1.5}) {\na};
-      \node[font=\scriptsize] at (8.0, {7.5-\idx*1.5}) {\sval};
-      \node[font=\scriptsize] at (9.2, {7.5-\idx*1.5}) {\va};
-    }
-
-    % Cutie verde în jurul v[0]
-    \draw[green!60!black, thick] (5.95, 7.2) rectangle (10.05, 7.8);
-
-    \node[font=\tiny, green!60!black, align=center] at (8.0, 3.3)
-      {elev[0]: toate datele\\compact, la un loc!};
-
+  \begin{tikzpicture}
+  \matrix[mx, nodes={minimum size=0.55cm, text width=0.85cm}] (m) {
+    {} \& 0 \& 1 \& 2 \\
+    \texttt{nume}   \& Ion \& Ana \& Dan \\
+    \texttt{scor}   \& 90 \& 95 \& 75 \\
+    \texttt{varsta} \& 15 \& 14 \& 16 \\
+  };
+  \only<2->{\draw[thick, igOchre] (m-2-3.north west) rectangle (m-4-3.south east);}
   \end{tikzpicture}
   \end{center}
-
-  \begin{alertblock}{De ce struct?}
-    Un singur \texttt{sort} sau \texttt{swap} mută \textbf{toate câmpurile}
-    în bloc \textemdash{} nicio desincronizare posibilă.
-  \end{alertblock}
+  \begin{intrebare}
+    Vrem să sortăm elevii după scor. Ce trebuie făcut ca numele și vârstele să rămână la locul lor?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Datele unui elev sunt în trei zone diferite de memorie (coloana încadrată)
+    \item<2-> La fiecare interschimbare trebuie mutate trei tablouri; dacă uităm unul, datele se încurcă
+  \end{itemize}
+  \begin{remarca}<3->{Soluția}
+    Grupăm câmpurile unui elev într-un singur obiect, un \texttt{struct}. Un singur \texttt{swap} sau \texttt{sort} mută toate câmpurile odată.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}[fragile]{Ce este un struct?}
-  Multe probleme descriu \textbf{obiecte} cu mai multe proprietăți: \\[6pt]
-  \hspace{1cm} produs $=$ \emph{greutate} $+$ \emph{preț} \\
-  \hspace{1cm} student $=$ \emph{nume} $+$ \emph{scor} $+$ \emph{vârstă} \\
-  \hspace{1cm} eveniment $=$ \emph{timp} $+$ \emph{tip} $+$ \emph{id}
-
-  \smallskip
-  Un \textbf{struct} definește un \textbf{tip nou} grupând mai multe câmpuri:
-
+  Multe probleme descriu \textbf{obiecte} cu mai multe proprietăți: un produs are greutate și preț, un student are nume, scor și vârstă.
+  \begin{intrebare}
+    Cum am putea reprezenta un produs, cu greutate (\texttt{int}) și preț (\texttt{double}), ca o singură variabilă?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
   \begin{lstlisting}
 struct produs {
     int greutate;
     double pret;
 };
   \end{lstlisting}
-
-  \begin{block}{De reținut}
-    \begin{itemize}\itemsep2pt
-      \item \texttt{produs} devine un tip la fel ca \texttt{int} sau \texttt{string}
-      \item Câmpurile pot fi de \textbf{orice tip}, inclusiv alte struct-uri
-    \end{itemize}
-  \end{block}
+  \end{uncoverenv}
+  \begin{itemize}
+    \item<3-> Un \texttt{struct} definește un \textbf{tip nou}, la fel ca \texttt{int} sau \texttt{string}
+    \item<3-> Câmpurile pot avea \textbf{orice tip}, inclusiv alte \texttt{struct}-uri
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{Declararea variabilelor struct}
-  Odată definit, \texttt{produs} se folosește ca orice alt tip de date:
-
+\begin{frame}[fragile]{Declararea variabilelor de tip struct}
   \begin{lstlisting}
+// varianta 1: dupa definitia lui produs
 produs mar;              // o variabila de tip produs
 produs banana, pepene;   // mai multe variabile
-  \end{lstlisting}
 
-  \smallskip
-  Variabilele pot fi declarate și direct în definiție:
-
-  \begin{lstlisting}
+// varianta 2: direct la definitie (in loc de varianta 1)
 struct produs {
     int greutate;
     double pret;
-} mar, banana, pepene;
+} cires, prune;
   \end{lstlisting}
-
-  \begin{alertblock}{Struct la nivel global}
-    Declară \texttt{struct}-ul \textbf{înainte de \texttt{main()}}.
-    Astfel e disponibil în toate funcțiile programului.
-  \end{alertblock}
+  \begin{intrebare}
+    Unde punem definiția unui \texttt{struct}: înăuntrul lui \texttt{main()} sau în afara lui? Ce diferență este?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Definiția se pune \textbf{înainte de \texttt{main()}}, la nivel global, ca să fie vizibilă în toate funcțiile
+    \item<2-> Dacă ar fi în \texttt{main()}, o funcție în afara lui nu ar putea folosi tipul \texttt{produs}
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{Struct \texttt{Student} \textemdash{} exemplu practic}
-  Definim un tip \texttt{Student} cu trei câmpuri de tipuri diferite:
-
+\begin{frame}[fragile]{Exemplu: struct \texttt{Student}}
   \begin{lstlisting}
 struct Student {
     string nume;
     int scor;
     int varsta;
 };
-  \end{lstlisting}
 
-  \smallskip
-  Tipul \texttt{Student} se poate folosi oriunde, ca orice alt tip:
-
-  \begin{lstlisting}
 Student elev;           // o singura variabila
 Student clasa[30];      // tablou de 30 de studenti
 vector<Student> v;      // vector de studenti
   \end{lstlisting}
-
-  \smallskip
-  Un struct poate conține câmpuri de \textbf{orice tip}, inclusiv
-  \texttt{string}, \texttt{vector}, sau alte struct-uri.
+  \begin{intrebare}
+    Putem folosi \texttt{Student} ca tip de element într-un tablou sau într-un \texttt{vector}? Ce tipuri pot avea câmpurile?
+  \end{intrebare}
+  \uncover<2->{Da: tipul definit de noi se folosește oriunde ca orice alt tip. Câmpurile pot fi \texttt{string}, \texttt{vector} sau alte \texttt{struct}-uri.}
 \end{frame}
 
-\begin{frame}[fragile]{Accesul la câmpuri \textemdash{} operatorul \texttt{.}}
-  Câmpurile se citesc și se modifică cu \textbf{operatorul punct} (\texttt{.}):
-
+\begin{frame}[fragile]{Accesul la câmpuri: operatorul punct}
   \begin{lstlisting}
 Student s;
-
-// setare campuri
-s.nume   = "Ion";
+s.nume   = "Ion";      // setare campuri
 s.scor   = 90;
 s.varsta = 15;
 
-// citire campuri
-cout << s.nume;        // "Ion"
+cout << s.nume;        // Ion
 cout << s.scor + 5;    // 95
-cout << s.varsta;      // 15
   \end{lstlisting}
-
-  Fiecare câmp se comportă exact ca o variabilă de tipul său: \\
-  \texttt{s.scor} este \texttt{int}, \texttt{s.nume} este \texttt{string}.
+  \begin{intrebare}
+    Ce tip are \texttt{s.scor}? Ce tip are \texttt{s.nume}? Ce operații putem face cu ele?
+  \end{intrebare}
+  \uncover<2->{\texttt{s.scor} este \texttt{int}, \texttt{s.nume} este \texttt{string}: fiecare câmp se comportă exact ca o variabilă de tipul său (se citește, se modifică, se compară).}
 \end{frame}
 
-\begin{frame}[fragile]{Inițializare directă cu acolade}
+\begin{frame}[fragile]{Inițializare cu acolade}
   \begin{lstlisting}
-// ordinea campurilor: nume, scor, varsta (ca in struct)
+// ordinea: nume, scor, varsta (ca in struct)
 Student s1 = {"Ana", 95, 14};
 Student s2 = {"Ion", 90, 15};
 
-// campuri la valoarea implicita (0 pentru numerice, "" pentru string)
+// valori implicite: 0 si sirul vid
 Student vid = {};
-
-// mai multe variabile de acelasi tip
-Student a, b, c;
-a.scor = 10;
-b.scor = 20;
-c.scor = 30;
   \end{lstlisting}
-
-  \begin{alertblock}{Atenție la ordine}
-    \texttt{\{"Ana", 95, 14\}} corespunde câmpurilor în \textbf{exact
-    ordinea din definiția struct}.
-  \end{alertblock}
+  \begin{intrebare}
+    Ce se întâmplă dacă scriem \texttt{Student s = \{95, "Ana", 14\};}, adică cu valorile în altă ordine?
+  \end{intrebare}
+  \uncover<2->{Valorile se potrivesc câmpurilor în \textbf{exact ordinea din definiție}. Aici \texttt{95} ar merge în \texttt{nume}, care este \texttt{string}, deci programul nu compilează.}
 \end{frame}
 
 \begin{frame}[fragile]{Tablou de struct-uri}
-  Struct-urile se pot pune într-un \textbf{tablou}, ca orice alt tip:
-
   \begin{lstlisting}
-Student cls[30];    // tablou de 30 de studenti
+Student cls[30];
 int n;
 cin >> n;
-
-for (int i = 0; i < n; i++) {
+for (int i = 0; i < n; i++)
     cin >> cls[i].nume >> cls[i].scor >> cls[i].varsta;
-}
 
-// accesul la campuri: cls[i].camp
 cout << cls[0].nume;   // numele primului student
 cout << cls[1].scor;   // scorul celui de-al doilea
   \end{lstlisting}
-
-  \begin{block}{Sintaxă}
-    \texttt{cls[i].camp} \textemdash{} mai întâi indexul,
-    apoi câmpul cu \texttt{.}
-  \end{block}
+  \begin{intrebare}
+    În \texttt{cls[i].scor}, ce se evaluează mai întâi: indexul sau câmpul?
+  \end{intrebare}
+  \uncover<2->{Mai întâi \texttt{cls[i]}, adică elementul $i$ al tabloului, un \texttt{Student}; apoi \texttt{.scor} alege câmpul din acel element.}
 \end{frame}
 
 \begin{frame}[fragile]{Struct în \texttt{vector}}
-  Preferăm \texttt{vector<Student>} față de tabloul cu dimensiune fixă:
-
   \begin{lstlisting}
 vector<Student> v;
 v.push_back({"Ion", 90, 15});
 v.push_back({"Ana", 95, 14});
 v.push_back({"Dan", 75, 16});
 
-cout << v[0].nume;    // "Ion"
+cout << v[0].nume;    // Ion
 cout << v[1].scor;    // 95
 cout << v.size();     // 3
   \end{lstlisting}
-
-  \begin{block}{Avantaj față de tablouri paralele}
-    Un singur \texttt{push\_back} adaugă \textbf{toate câmpurile} simultan.
-    Nu mai există risc de desincronizare.
-  \end{block}
+  \begin{intrebare}
+    Ce avantaje are \texttt{vector<Student>} față de trei tablouri paralele și față de \texttt{Student cls[30]}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Un singur \texttt{push\_back} adaugă toate câmpurile; nu avem cum să le desincronizăm
+    \item<2-> Nu trebuie să alegem dimensiunea maximă în avans, iar \texttt{sort} lucrează direct pe \texttt{v}
+  \end{itemize}
 \end{frame}
 
 \begin{frame}[fragile]{Struct și funcții}
   \begin{lstlisting}
-// by reference: eficient, modifica originalul
-void mareste_scor(Student& s, int delta) {
-    s.scor += delta;
-}
+void f(Student s)  { s.scor = 0; }   // lucreaza pe o copie
+void g(Student& s) { s.scor = 0; }   // lucreaza pe original
 
-// returneaza un struct
-Student citeste() {
-    Student s;
-    cin >> s.nume >> s.scor >> s.varsta;
-    return s;
-}
+Student a = {"Ana", 95, 14};
+f(a);
+cout << a.scor;    // ?
+g(a);
+cout << a.scor;    // ?
   \end{lstlisting}
-
-  \begin{block}{Prin valoare vs.\ prin referință}
-    \texttt{void f(Student s)} \textemdash{} copiază struct-ul (costisitor). \\
-    \texttt{void f(Student\& s)} \textemdash{} lucrează pe original
-    (preferat când vrei să modifici câmpurile).
-  \end{block}
+  \begin{intrebare}
+    Ce se afișează la cele două linii cu \texttt{cout}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> După \texttt{f(a)}: $95$. Funcția a modificat o \textbf{copie} (și a copiat toate câmpurile, inclusiv \texttt{string}-ul)
+    \item<2-> După \texttt{g(a)}: $0$. Cu \texttt{\&} funcția lucrează pe \textbf{original}, fără copiere
+  \end{itemize}
+  \begin{remarca}<3->{Regulă}
+    Pentru struct-uri mari folosim referință. Dacă funcția doar citește, scriem \texttt{const Student\&}.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}[fragile]{Sortare cu comparator}
-  Vrem: \textbf{scor} $\downarrow$,
-  la egalitate \textbf{vârstă} $\uparrow$,
-  la egalitate \textbf{nume} lexicografic.
-
+  Vrem elevii ordonați după \textbf{scor} descrescător, la egalitate după \textbf{vârstă} crescător, apoi după \textbf{nume} lexicografic.
+  \begin{intrebare}
+    Cum decide \texttt{sort} care din două elemente vine primul? Ce trebuie să primească în plus față de sortarea numerelor?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
   \begin{lstlisting}
 bool cmp(const Student& a, const Student& b) {
     if (a.scor != b.scor)     return a.scor > b.scor;
     if (a.varsta != b.varsta) return a.varsta < b.varsta;
     return a.nume < b.nume;
 }
-
 sort(v.begin(), v.end(), cmp);
   \end{lstlisting}
-
-  \begin{alertblock}{Regulă critică}
-    Returnează \texttt{false} când elementele sunt egale. \\
-    Nu folosi \texttt{<=} sau \texttt{>=}: \texttt{sort} se comportă
-    nedefinit (\emph{strict weak ordering}).
-  \end{alertblock}
+  \end{uncoverenv}
+  \begin{remarca}<3->{Regulă}
+    Comparatorul returnează \texttt{true} \textbf{doar dacă} \texttt{a} trebuie să apară strict înaintea lui \texttt{b}; la elemente egale returnează \texttt{false}. Cu \texttt{<=} sau \texttt{>=}, \texttt{sort} poate să nu se oprească sau să strice programul.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}{Exemplu}
+\begin{frame}{Exemplu de sortare}
   \begin{columns}[T]
-    \column{0.45\textwidth}
-    Date de intrare:
+    \column{0.42\textwidth}
     \begin{center}
-    \begin{tabular}{lcc}
-      \toprule
-      Nume & Scor & Vârstă \\
-      \midrule
-      ana    & 90  & 15 \\
-      bogdan & 90  & 14 \\
-      cristi & 100 & 17 \\
-      daria  & 90  & 14 \\
-      \bottomrule
-    \end{tabular}
+    \begin{tikzpicture}
+    \matrix[mx, nodes={minimum size=0.5cm, text width=1.2cm}] {
+      Nume \& Scor \& Vârstă \\
+      ana    \& 90  \& 15 \\
+      bogdan \& 90  \& 14 \\
+      cristi \& 100 \& 17 \\
+      daria  \& 90  \& 14 \\
+    };
+    \end{tikzpicture}
     \end{center}
 
-    \column{0.52\textwidth}
-    \textbf{Rezultat sortat:}
-    \begin{enumerate}\itemsep6pt
-      \item \textbf{cristi} \textemdash{} scor 100
-      \item \textbf{bogdan} \textemdash{} scor 90, vârstă 14
-      \item \textbf{daria} \textemdash{} scor 90, vârstă 14,\\
-            \texttt{"daria" > "bogdan"}
-      \item \textbf{ana} \textemdash{} scor 90, vârstă 15
+    \column{0.54\textwidth}
+    \begin{intrebare}
+      În ce ordine apar elevii după sortare?
+    \end{intrebare}
+    \begin{enumerate}\itemsep2pt
+      \item<2-> \textbf{cristi}: scorul $100$ este cel mai mare
+      \item<2-> \textbf{bogdan}, apoi \textbf{daria}: scor $90$, vârstă $14$; la egalitate decide numele, iar \emph{bogdan} vine înaintea lui \emph{daria} în ordine alfabetică
+      \item<2-> \textbf{ana}: scor $90$, dar vârsta $15$, deci ultima
     \end{enumerate}
   \end{columns}
+  \begin{remarca}<3->{Depanare}
+    Dacă ieșirea este greșită doar la elemente egale la primul criteriu, comparatorul este de obicei cauza.
+  \end{remarca}
+\end{frame}
 
-  \medskip
+\begin{frame}[fragile]{\texttt{operator<} și lambda}
+  \begin{intrebare}
+    Cum am putea scrie doar \texttt{sort(v.begin(), v.end());} pentru un vector de \texttt{Student}? Dar fără a defini o funcție separată?
+  \end{intrebare}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \begin{uncoverenv}<2->
+    \textbf{Operatorul \texttt{<} în struct:}
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+struct Student {
+    string nume;
+    int scor, varsta;
+    bool operator<(const Student& o) const {
+        if (scor != o.scor)
+            return scor > o.scor;
+        if (varsta != o.varsta)
+            return varsta < o.varsta;
+        return nume < o.nume;
+    }
+};
+sort(v.begin(), v.end());
+    \end{lstlisting}
+    \end{uncoverenv}
 
-  Dacă ieșirea este greșită \textbf{doar} la valori egale, bug-ul este
-  în comparator.
+    \column{0.44\textwidth}
+    \begin{uncoverenv}<3->
+    \textbf{Funcție lambda, pe loc:}
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+sort(v.begin(), v.end(),
+  [](const Student& a,
+     const Student& b) {
+    return a.scor > b.scor;
+  });
+    \end{lstlisting}
+    \end{uncoverenv}
+  \end{columns}
+  \begin{remarca}<4->{Observație}
+    Cu \texttt{operator<} definit, struct-ul poate fi pus și în \texttt{set<Student>} sau folosit ca cheie de \texttt{map}. Elementele pentru care niciunul nu e mai mic sunt \emph{egale}: de aceea comparăm și după \texttt{nume}, altfel un \texttt{set} ar păstra un singur elev din cei egali.
+  \end{remarca}
 \end{frame}
 
 % ================================================================
-\section{Tipuri de date din STL}
+\section[STL]{Tipuri de date din STL}
 
 \begin{frame}{Ce este STL?}
-  \textbf{STL} (Standard Template Library) face parte din C++ și oferă:
-
-  \begin{itemize}\itemsep6pt
-    \item \textbf{Containere} \textemdash{} structuri de date gata de folosit
-          (\texttt{vector}, \texttt{set}, \texttt{map}, \ldots)
-    \item \textbf{Algoritmi} \textemdash{} \texttt{sort}, \texttt{find},
-          \texttt{min\_element}, \ldots
-    \item \textbf{Iteratori} \textemdash{} mod de a parcurge containerele, similari cu pointerii
+  \textbf{STL} (Standard Template Library) face parte din C++ și oferă trei lucruri.
+  \begin{intrebare}
+    Ce containere și ce algoritmi din C++ ați folosit deja în lecțiile anterioare?
+  \end{intrebare}
+  \begin{itemize}\itemsep3pt
+    \item<2-> \textbf{Containere}: structuri de date gata făcute (\texttt{vector}, \texttt{set}, \texttt{map}, $\ldots$)
+    \item<2-> \textbf{Algoritmi}: \texttt{sort}, \texttt{reverse}, \texttt{max\_element}, \texttt{lower\_bound}, $\ldots$
+    \item<2-> \textbf{Iteratori}: mod de a parcurge un container, asemănător pointerilor
   \end{itemize}
-
-  \smallskip
-  \begin{block}{Includere}
-    Fiecare container are propriul header: \texttt{\#include <vector>},
-    \texttt{\#include <set>}, etc. \\[4pt]
-    \texttt{using namespace std;} \textemdash{} necesar pentru toate.
-  \end{block}
-
+  \begin{remarca}<3->{Includere}
+    Fiecare container se folosește după includerea antetului lui: \texttt{\#include <vector>}, \texttt{<set>}, \texttt{<map>}, \texttt{<stack>}, \texttt{<queue>} (și pentru \texttt{priority\_queue}), \texttt{<deque>}. Pe concurs merge și \texttt{\#include <bits/stdc++.h>}, care le aduce pe toate.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}{STL \textemdash{} Categorii de containere}
-  STL organizează containerele în \textbf{4 categorii}:
-
-  \smallskip
+\begin{frame}{Categorii de containere}
   \begin{center}
-  \footnotesize
   \begin{tabular}{ll}
     \toprule
     Categorie & Containere principale \\
     \midrule
-    \textbf{Secvențiale}  & \texttt{vector}, \texttt{deque} \\[3pt]
-    \textbf{Adaptoare}    & \texttt{stack}, \texttt{queue}, \texttt{priority\_queue} \\[3pt]
-    \textbf{Asociative}   & \texttt{set}, \texttt{multiset}, \texttt{map}, \texttt{multimap} \\[3pt]
-    \textbf{Neordonate}   & \texttt{unordered\_set}, \texttt{unordered\_map} \\
+    Secvențiale  & \texttt{vector}, \texttt{deque}, \texttt{string} \\
+    Adaptoare    & \texttt{stack}, \texttt{queue}, \texttt{priority\_queue} \\
+    Asociative   & \texttt{set}, \texttt{multiset}, \texttt{map}, \texttt{multimap} \\
+    Neordonate   & \texttt{unordered\_set}, \texttt{unordered\_map} \\
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \smallskip
-  \begin{block}{Ce să alegi?}
-    \begin{itemize}\footnotesize\itemsep1pt
-      \item Acces prin index sau sortare? $\rightarrow$ \texttt{vector}
-      \item Valori unice sau sortate? $\rightarrow$ \texttt{set}
-      \item Asociere cheie/valoare? $\rightarrow$ \texttt{map}
-      \item Stivă sau coadă? $\rightarrow$ \texttt{stack} / \texttt{queue}
-    \end{itemize}
-  \end{block}
+  \begin{intrebare}
+    Ce container alegeți pentru: (a) numărul de apariții al fiecărui cuvânt; (b) cuvintele distincte în ordine alfabetică; (c) verificarea parantezelor; (d) cererile servite în ordinea sosirii?
+  \end{intrebare}
+  \begin{itemize}\itemsep1pt
+    \item<2-> (a) \texttt{map<string,int>} \qquad (b) \texttt{set<string>}
+    \item<2-> (c) \texttt{stack} \qquad (d) \texttt{queue}
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{STL \textemdash{} Algoritmi uzuali}
-  Algoritmii STL lucrează pe orice container prin \textbf{iteratori}.
-  Incluși în \texttt{<algorithm>}:
-
+\begin{frame}[fragile]{Algoritmi uzuali}
   \begin{lstlisting}
 #include <algorithm>
 vector<int> v = {5, 2, 8, 1, 9, 3};
 
-sort(v.begin(), v.end());              // [1,2,3,5,8,9]
-reverse(v.begin(), v.end());           // [9,8,5,3,2,1]
+sort(v.begin(), v.end());                   // [1,2,3,5,8,9]
+reverse(v.begin(), v.end());                // [9,8,5,3,2,1]
+int mx = *max_element(v.begin(), v.end());  // 9
 
 sort(v.begin(), v.end());
-int mx = *max_element(v.begin(), v.end()); // 9
-
-// cauta valoarea 5 (vectorul trebuie sortat)
-bool ex = binary_search(v.begin(), v.end(), 5); // true
+bool ex = binary_search(v.begin(), v.end(), 5);  // true
 int nr = count(v.begin(), v.end(), 5);           // 1
   \end{lstlisting}
-
-  \smallskip
-  Toți algoritmii primesc \textbf{iteratori de început și de final}:
-  \texttt{v.begin()} și \texttt{v.end()}.
+  \begin{intrebare}
+    De ce toți algoritmii primesc doi parametri, \texttt{v.begin()} și \texttt{v.end()}? Ce condiție are \texttt{binary\_search}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Iteratorii de început și de sfârșit delimitează porțiunea pe care lucrează algoritmul, deci putem sorta și doar o parte din vector, de exemplu \texttt{sort(v.begin(), v.begin() + 3)}. \texttt{sort} cere un container cu acces direct la poziții (\texttt{vector}, tablou), nu merge pe \texttt{set} sau \texttt{map}
+    \item<2-> \texttt{binary\_search} cere vectorul \textbf{sortat} crescător
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{1. vector \textemdash{} operații de bază}
-  \texttt{vector<T>} funcționează ca un tablou, dar cu \textbf{lungime variabilă}:
-
+\begin{frame}[fragile]{\texttt{vector}: operații de bază}
   \begin{lstlisting}
 #include <vector>
 vector<int> v;
-
 v.push_back(3);    // v = [3]
 v.push_back(7);    // v = [3, 7]
 v.push_back(1);    // v = [3, 7, 1]
 
-cout << v[0];      // 3   (indexare de la 0)
+cout << v[0];      // 3 (indexare de la 0)
 cout << v.size();  // 3
 v.pop_back();      // v = [3, 7]
-cout << v.empty(); // 0 (false)
 v.clear();         // v = []
   \end{lstlisting}
-
-  \texttt{push\_back}: $O(1)$ în medie. \quad
-  \texttt{v[i]}: $O(1)$.
+  \begin{intrebare}
+    Ce cost are \texttt{push\_back}? Ce se întâmplă dacă accesăm \texttt{v[5]} când \texttt{v.size()} este $3$?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> \texttt{push\_back}: $O(1)$ în medie; \texttt{v[i]}: $O(1)$
+    \item<2-> \texttt{v[5]} nu este verificat: comportament nedefinit, poate afișa o valoare oarecare sau poate bloca programul
+  \end{itemize}
+  \begin{remarca}<3->{Notația $O(\ldots)$}
+    $O(1)$: număr \emph{constant} de pași, oricâte elemente avem. $O(\log n)$: foarte puțini pași, circa $20$ pentru $n = 10^6$. $O(n \log n)$: costul unei sortări.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}[fragile]{1. vector \textemdash{} inițializare și parcurgere}
+\begin{frame}[fragile]{\texttt{vector}: inițializare și parcurgere}
   \begin{lstlisting}
-// initializare cu n elemente = 0
-vector<int> a(5, 0);    // [0, 0, 0, 0, 0]
-
-// initializare cu valori
+vector<int> a(5, 0);          // [0, 0, 0, 0, 0]
 vector<int> b = {3, 1, 4, 1, 5};
 
-// parcurgere cu indice
-for (int i = 0; i < (int)b.size(); i++) {
-    cout << b[i] << " ";    // 3 1 4 1 5
-}
-// parcurgere for-each
-for (int x : b) {
+for (int i = 0; i < (int)b.size(); i++)   // cu indice
+    cout << b[i] << " ";
+for (int x : b)                           // for-each
     cout << x << " ";
-}
-// sortare
-sort(b.begin(), b.end());   // b = [1, 1, 3, 4, 5]
+
+sort(b.begin(), b.end());     // b = [1, 1, 3, 4, 5]
   \end{lstlisting}
+  \begin{intrebare}
+    De ce scriem \texttt{(int)b.size()} în condiția buclei?
+  \end{intrebare}
+  \uncover<2->{\texttt{size()} returnează un număr \emph{fără semn}. Dacă $i$ este \texttt{int} și vectorul este gol, o comparație ca \texttt{i <= b.size() - 1} ar compara cu o valoare uriașă, deoarece $0 - 1$ devine mare fără semn.}
 \end{frame}
 
-\begin{frame}[fragile]{2. pair \textemdash{} pereche de valori}
-  \texttt{pair<T1,\,T2>} stochează două valori accesate cu
-  \texttt{.first} și \texttt{.second}:
-
+\begin{frame}[fragile]{\texttt{pair}: pereche de valori}
   \begin{lstlisting}
-#include <utility>
-
 pair<int, int> p = {3, 7};
-cout << p.first;    // 3
-cout << p.second;   // 7
+cout << p.first << " " << p.second;      // 3 7
 
-// sortare automata: intai dupa first, la egalitate dupa second
 vector<pair<int,int>> v = {{5,2}, {3,8}, {3,1}};
 sort(v.begin(), v.end());
 // v = [(3,1), (3,8), (5,2)]
   \end{lstlisting}
-
-  \smallskip
-  Un \texttt{pair} e ca un struct cu doi câmpi anonimi.
-  Util pentru a returna două valori dintr-o funcție sau
-  pentru chei compuse în \texttt{map}.
+  \begin{intrebare}
+    Cum compară \texttt{sort} două perechi? Ce ordine obținem pentru $(3,8)$ și $(3,1)$?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Întâi după \texttt{first}, iar la egalitate după \texttt{second}: $(3,1)$ vine înaintea lui $(3,8)$
+    \item<2-> Un \texttt{pair} este un struct cu două câmpuri fără nume; util pentru a întoarce două valori sau pentru chei compuse
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{3. string \textemdash{} șir de caractere}
+\begin{frame}[fragile]{\texttt{string}: șir de caractere}
   \begin{lstlisting}
-#include <string>
-
 string s = "hello";
-s.size();           // 5
-s[1];               // 'e'
-s += " world";      // s = "hello world"
+s.size();            // 5
+s[1];                // 'e'
+s += " world";       // "hello world"
+s.substr(6, 5);      // "world" (de la pozitia 6, lungime 5)
+s.find("world");     // 6 (sau string::npos)
 
-// subsir de la pozitia 6, lungime 5
-s.substr(6, 5);     // "world"
-
-// prima aparitie; npos daca nu gaseste
-s.find("world");    // 6
-
-// comparare lexicografica cu ==, <, >
-"abc" < "abd";      // true
+string a = "abc", b = "abd";
+a < b;               // true (comparare lexicografica)
   \end{lstlisting}
-
-  \smallskip
-  \texttt{string} se comportă ca un \texttt{vector<char>}:
-  are \texttt{push\_back}, \texttt{size}, parcurgere cu \texttt{for}.
+  \begin{intrebare}
+    Ce rezultat dă \texttt{"abc" < "abd"} dacă scriem direct cele două \emph{literale}, fără variabile \texttt{string}?
+  \end{intrebare}
+  \uncover<2->{Literalele sunt tablouri de \texttt{char}: se compară \textbf{adresele}, nu conținutul. Comparația lexicografică funcționează între \texttt{string}-uri, deci declarăm \texttt{string a = "abc"} sau scriem \texttt{string("abc")}.}
 \end{frame}
 
-\begin{frame}[fragile]{4. set \textemdash{} elemente unice, sortate}
-  \texttt{set<T>}: elemente \textbf{unice}, menținute automat în
-  \textbf{ordine crescătoare}. Toate operațiile: $O(\log n)$.
-
+\begin{frame}[fragile]{\texttt{set}: elemente unice, sortate}
   \begin{lstlisting}
-#include <set>
 set<int> s;
-s.insert(3);     // s = {3}
-s.insert(1);     // s = {1, 3}  <- sortat automat
-s.insert(3);     // ignorat!    s = {1, 3}
+s.insert(3);     // {3}
+s.insert(1);     // {1, 3}  (sortat automat)
+s.insert(3);     // ignorat: {1, 3}
 
-s.count(3);      // 1  (exista)
-s.count(7);      // 0  (nu exista)
-s.erase(3);      // s = {1}
-
-for (int x : s) cout << x;   // in ordine crescatoare
+s.count(3);      // 1 (exista)
+s.count(7);      // 0
+s.erase(3);      // {1}
+for (int x : s) cout << x << " ";   // in ordine crescatoare
   \end{lstlisting}
+  \begin{intrebare}
+    Ce se întâmplă la a doua inserare a lui $3$? Ce complexitate au operațiile?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Valoarea există deja, deci inserarea nu face nimic: elementele sunt \textbf{unice}
+    \item<2-> \texttt{insert}, \texttt{count}, \texttt{erase}: $O(\log n)$ fiecare; parcurgerea dă elementele în ordine crescătoare
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{4. set \textemdash{} căutare și multiset}
+\begin{frame}[fragile]{\texttt{set}: căutare și \texttt{multiset}}
   \begin{lstlisting}
 set<int> s = {1, 3, 5, 9, 14};
 
-// cel mai mic element >= k
-auto it = s.lower_bound(5);
-cout << *it;      // 5
-// cel mai mic element > k
-auto it2 = s.upper_bound(5);
-cout << *it2;     // 9
-// cel mai mare element
-auto last = s.end(); --last;
-cout << *last;    // 14
+auto it = s.lower_bound(5);     // primul element >= 5
+cout << *it;                    // 5
+auto it2 = s.upper_bound(5);    // primul element > 5
+cout << *it2;                   // 9
+cout << *s.rbegin();            // 14, cel mai mare element
   \end{lstlisting}
-
-  \begin{block}{multiset \textemdash{} duplicate permise}
-    \texttt{multiset<int> ms;} \\
-    \texttt{ms.insert(3); ms.insert(3);} $\rightarrow$ \texttt{\{3,\,3\}} \\
-    \texttt{ms.count(3)} $= 2$
-  \end{block}
+  \begin{intrebare}
+    Ce întoarce \texttt{s.lower\_bound(20)} și ce se întâmplă dacă îi aplicăm \texttt{*}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Întoarce \texttt{s.end()}, adică un iterator \emph{după} ultimul element; \texttt{*s.end()} este eroare. Verificăm mereu \texttt{it != s.end()}
+    \item<3-> \texttt{multiset<int>} permite duplicate: după \texttt{insert(3)} de două ori, \texttt{count(3)} este $2$, iar \texttt{erase(3)} le șterge pe amândouă
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{5. map \textemdash{} cheie $\rightarrow$ valoare}
-  \texttt{map<K,\,V>} asociază chei unice cu valori.
-  Cheile sunt sortate automat, $O(\log n)$ per operație.
-
+\begin{frame}[fragile]{\texttt{map}: cheie $\rightarrow$ valoare}
   \begin{lstlisting}
-#include <map>
 map<string, int> freq;
 freq["mere"] = 5;
 freq["pere"] = 3;
-freq["mere"]++;         // freq["mere"] = 6
+freq["mere"]++;              // freq["mere"] = 6
 
-cout << freq["mere"];   // 6
-
-// verifica existenta fara a crea cheia
-freq.count("prune");    // 0  (nu exista)
-if (freq.count("mere"))
-    cout << freq["mere"]; // 6
-
-freq.erase("pere");
+freq.count("prune");         // 0
+cout << freq["prune"];       // 0, dar a creat cheia "prune"!
+cout << freq.count("prune"); // acum 1
   \end{lstlisting}
+  \begin{intrebare}
+    De ce a devenit $1$ valoarea lui \texttt{freq.count("prune")} după ce am doar \emph{citit} \texttt{freq["prune"]}?
+  \end{intrebare}
+  \uncover<2->{Operatorul \texttt{[]} \textbf{creează} cheia, cu valoarea $0$, dacă nu există. Pentru a verifica existența fără a modifica harta folosim \texttt{count} sau \texttt{find}. Cheile sunt sortate, iar operațiile costă $O(\log n)$.}
 \end{frame}
 
-\begin{frame}[fragile]{5. map \textemdash{} parcurgere și multimap}
+\begin{frame}[fragile]{\texttt{map}: parcurgere}
   \begin{lstlisting}
 map<string, int> freq;
+freq["ion"] = 1;
 freq["ana"] = 3;
 freq["dan"] = 2;
-freq["ion"] = 1;
 
-// parcurgere in ordine alfabetica dupa cheie
-for (auto& p : freq) {
+for (auto& p : freq)
     cout << p.first << ": " << p.second << "\n";
-}
 // ana: 3
 // dan: 2
 // ion: 1
   \end{lstlisting}
-
-  \begin{block}{multimap \textemdash{} chei duplicate}
-    Permite mai multe valori pentru aceeași cheie. \\
-    Rar folosit: \texttt{map<K,\,vector<V>>} este de obicei mai flexibil.
-  \end{block}
+  \begin{intrebare}
+    În ce ordine sunt parcurse perechile? Ce reprezintă \texttt{p.first} și \texttt{p.second}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> În ordinea crescătoare a \textbf{cheilor}; \texttt{p.first} este cheia, \texttt{p.second} valoarea
+    \item<2-> \texttt{multimap} permite chei repetate; de obicei \texttt{map<K, vector<V> >} este mai comod
+  \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{6. unordered\_set și unordered\_map}
-  Variante bazate pe \textbf{hashing}: $O(1)$ în medie, dar \textbf{nesortate}.
-
+\begin{frame}[fragile]{\texttt{unordered\_set} și \texttt{unordered\_map}}
   \begin{columns}[T]
-    \column{0.48\textwidth}
+    \column{0.47\textwidth}
     \begin{block}{\texttt{set} / \texttt{map}}
-      \begin{itemize}\footnotesize\itemsep1pt
-        \item Sortat automat
+      \begin{itemize}\itemsep1pt
+        \item Sortate automat
         \item $O(\log n)$ garantat
-        \item \texttt{lower\_bound} disponibil
-        \item Sigur pe concursuri
+        \item Au \texttt{lower\_bound}
       \end{itemize}
     \end{block}
 
-    \column{0.48\textwidth}
+    \column{0.47\textwidth}
     \begin{block}{\texttt{unordered\_*}}
-      \begin{itemize}\footnotesize\itemsep1pt
-        \item Nesortat
+      \begin{itemize}\itemsep1pt
+        \item Nesortate
         \item $O(1)$ în medie
         \item Fără \texttt{lower\_bound}
-        \item Poate fi atacat cu date special construite
       \end{itemize}
     \end{block}
   \end{columns}
-
   \smallskip
   \begin{lstlisting}
-#include <unordered_set>
-#include <unordered_map>
 unordered_set<int> us = {3, 1, 4, 1, 5};
 unordered_map<string, int> um;
-um["a"] = 1;  um["b"] = 2;
+um["a"] = 1;
   \end{lstlisting}
+  \begin{intrebare}
+    Când alegem \texttt{set}/\texttt{map} și când \texttt{unordered\_*}?
+  \end{intrebare}
+  \uncover<2->{Dacă avem nevoie de ordine sau de \texttt{lower\_bound}, \texttt{set}/\texttt{map}. Dacă contează doar existența sau numărarea, \texttt{unordered\_*} e mai rapid în medie, dar poate fi încetinit de teste construite special; la concurs \texttt{set}/\texttt{map} sunt alegerea sigură.}
 \end{frame}
 
-\begin{frame}[fragile]{7. stack, queue, deque}
+\begin{frame}[fragile]{\texttt{stack}, \texttt{queue}, \texttt{deque}}
   \begin{columns}[T]
-    \column{0.33\textwidth}
-    \begin{block}{\texttt{stack} \textemdash{} LIFO}
-      \begin{lstlisting}
+    \column{0.31\textwidth}
+    \textbf{\texttt{stack}} (LIFO)
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
 stack<int> st;
 st.push(3);
 st.push(7);
-st.top();  // 7
+st.top();   // 7
 st.pop();
-st.top();  // 3
-      \end{lstlisting}
-    \end{block}
+st.top();   // 3
+    \end{lstlisting}
 
-    \column{0.33\textwidth}
-    \begin{block}{\texttt{queue} \textemdash{} FIFO}
-      \begin{lstlisting}
+    \column{0.31\textwidth}
+    \textbf{\texttt{queue}} (FIFO)
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
 queue<int> q;
 q.push(3);
 q.push(7);
-q.front(); // 3
+q.front();  // 3
 q.pop();
-q.front(); // 7
-      \end{lstlisting}
-    \end{block}
+q.front();  // 7
+    \end{lstlisting}
 
-    \column{0.33\textwidth}
-    \begin{block}{\texttt{deque}}
-      \begin{lstlisting}
+    \column{0.31\textwidth}
+    \textbf{\texttt{deque}}
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
 deque<int> d;
 d.push_back(3);
 d.push_front(1);
 // [1, 3]
 d.pop_back();
 d.pop_front();
-      \end{lstlisting}
-    \end{block}
+    \end{lstlisting}
   \end{columns}
+  \begin{intrebare}
+    Dacă punem $3$, $7$, $5$ pe rând, în ce ordine ies din \texttt{stack}? Dar din \texttt{queue}?
+  \end{intrebare}
+  \uncover<2->{\texttt{stack}: $5, 7, 3$ (ultimul intrat iese primul). \texttt{queue}: $3, 7, 5$ (primul intrat iese primul). \texttt{deque} permite inserare și ștergere la ambele capete, toate în $O(1)$. \texttt{pop}, \texttt{top} sau \texttt{front} pe un container gol sunt erori.}
+\end{frame}
 
-  \smallskip
-  \begin{itemize}\footnotesize\itemsep0pt
-    \item \texttt{stack}: ultimul intrat = primul ieșit (stivă)
-    \item \texttt{queue}: primul intrat = primul ieșit (coadă)
-    \item \texttt{deque}: inserare/ștergere la ambele capete
+\begin{frame}[fragile]{\texttt{priority\_queue}}
+  \begin{lstlisting}
+priority_queue<int> pq;
+pq.push(3);  pq.push(7);  pq.push(1);
+cout << pq.top();    // 7 (maximul)
+pq.pop();
+cout << pq.top();    // 3
+
+priority_queue<int, vector<int>, greater<int>> pq_min;
+// pq_min.top() este minimul
+  \end{lstlisting}
+  \begin{intrebare}
+    Ce element returnează \texttt{top()} la o coadă cu priorități implicită? Cum obținem minimul?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Implicit este un \emph{max-heap}: \texttt{top()} dă maximul; \texttt{push} și \texttt{pop} costă $O(\log n)$, \texttt{top()} costă $O(1)$
+    \item<2-> Pentru minim folosim \texttt{greater<int>} ca al treilea parametru
   \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{priority\_queue \textemdash{} coadă cu priorități}
-  Max-heap implicit: \texttt{top()} returnează întotdeauna \textbf{maximul}.
-
+\begin{frame}[fragile]{\texttt{tuple} și \texttt{bitset}}
   \begin{lstlisting}
-#include <queue>
-priority_queue<int> pq;
-pq.push(3);
-pq.push(7);
-pq.push(1);
-cout << pq.top();   // 7  (maximul)
-pq.pop();
-cout << pq.top();   // 3
-  \end{lstlisting}
-
-  \begin{block}{Min-heap}
-    \texttt{priority\_queue<int, vector<int>, greater<int>> pq\_min;} \\
-    \texttt{pq\_min.top()} returnează \textbf{minimul}.
-  \end{block}
-\end{frame}
-
-\begin{frame}[fragile]{tuple și bitset}
-  \begin{block}{\texttt{tuple} \textemdash{} generalizare a lui \texttt{pair}}
-    Poate stoca oricâte valori; accesate cu \texttt{get<i>}:
-    \begin{lstlisting}
-#include <tuple>
-tuple<int, string, double> t = {1, "abc", 3.14};
+tuple<int, string, double> t = make_tuple(1, "abc", 3.14);
 get<0>(t);   // 1
 get<1>(t);   // "abc"
 get<2>(t);   // 3.14
-    \end{lstlisting}
-  \end{block}
 
-  \begin{block}{\texttt{bitset<N>} \textemdash{} secvență fixă de $N$ biți}
-    \begin{lstlisting}
-#include <bitset>
 bitset<8> b("10110101");
-b.count();    // 5  (biti de 1)
-b.set(0);     // seteaza bitul 0
-b[3];         // acces bit
-    \end{lstlisting}
-  \end{block}
+b.count();   // 5 (biti de 1)
+b.set(1);    // bitul 1 devine 1 (de la dreapta)
+b[3];        // acces la bit
+  \end{lstlisting}
+  \begin{intrebare}
+    Când am prefera \texttt{tuple} în loc de \texttt{pair}? Când am prefera un \texttt{struct} cu nume în loc de \texttt{tuple}?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> \texttt{tuple} reține oricâte valori (\texttt{pair} doar două) și se compară lexicografic, deci se sortează direct
+    \item<2-> Dacă datele au sens (nume, scor, vârstă), un \texttt{struct} cu câmpuri numite se citește mai ușor decât \texttt{get<2>(t)}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Citire rapidă, \texttt{getline} și \texttt{find}}
+  \begin{lstlisting}
+ios::sync_with_stdio(false);   // la inceputul lui main
+cin.tie(nullptr);              // citire rapida cu cin
+
+string linie;
+getline(cin, linie);           // toata linia, cu spatii
+
+map<string, int> m = {{"ana", 3}};
+auto it = m.find("ana");
+if (it != m.end())
+    cout << it->first << " " << it->second;   // ana 3
+  \end{lstlisting}
+  \begin{intrebare}
+    La $n = 2 \cdot 10^5$ numere citite cu \texttt{cin}, programul depășește timpul. Ce putem face? Cum citim un nume care conține spații?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Cele două linii de sus fac \texttt{cin} aproape la fel de rapid ca \texttt{scanf}; nu le amestecăm cu \texttt{scanf}
+    \item<2-> \texttt{cin >{}> s} se oprește la spațiu; pentru o linie întreagă folosim \texttt{getline}. După \texttt{cin >{}> n}, scriem întâi \texttt{cin >{}> ws;}, altfel \texttt{getline} citește linia goală rămasă
+    \item<3-> \texttt{find} întoarce un iterator: \texttt{it->first} este cheia, \texttt{it->second} valoarea; dacă nu există, întoarce \texttt{m.end()}
+  \end{itemize}
 \end{frame}
 
 % ================================================================
 \section{Recapitulare}
 
+\begin{frame}{Recapitulare}
+  \begin{center}
+  \begin{tabular}{ll}
+    \toprule
+    Operație & Complexitate \\
+    \midrule
+    \texttt{vector}: \texttt{v[i]}, \texttt{push\_back} (în medie) & $O(1)$ \\
+    \texttt{sort} pe $n$ elemente & $O(n \log n)$ \\
+    \texttt{set}, \texttt{map}: \texttt{insert}, \texttt{find}, \texttt{erase}, \texttt{lower\_bound} & $O(\log n)$ \\
+    \texttt{unordered\_set}, \texttt{unordered\_map} (în medie) & $O(1)$ \\
+    \texttt{stack}, \texttt{queue}, \texttt{deque}: adăugare și scoatere de element & $O(1)$ \\
+    \texttt{priority\_queue}: \texttt{push}, \texttt{pop} / \texttt{top} & $O(\log n)$ / $O(1)$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item \texttt{struct}: grupează câmpuri de tipuri diferite; se compară cu un comparator sau cu \texttt{operator<}
+    \item Comparatorul returnează \texttt{false} la elemente egale (ordine strictă)
+    \item \texttt{map[cheie]} creează cheia; pentru verificare folosim \texttt{count} sau \texttt{find}
+  \end{itemize}
+\end{frame}
+
 \begin{frame}{Probleme de antrenament}
-  \begin{enumerate}\itemsep8pt
-    \item \href{https://cses.fi/problemset/task/1621}{\textbf{Distinct Numbers}}
-          \textcolor{gray}{(CSES \#1621)}
-    \item \href{https://code.algolymp.com/problems/4278}{\textbf{Student Registry STL}}
-          \textcolor{gray}{(AlgoCode \#4278)}
-  \end{enumerate}
+  \begin{block}{Ușoare}
+    \begin{enumerate}\itemsep0pt
+      \item \href{https://code.algolymp.com/problems/1253}{\textbf{Distinct Words Sorted}}
+            \textcolor{gray}{(AlgoCode \#1253)}
+      \item \href{https://code.algolymp.com/problems/4220}{\textbf{Student Ranking with Struct}}
+            \textcolor{gray}{(AlgoCode \#4220)}
+      \item \href{https://code.algolymp.com/problems/4565}{\textbf{Pair Ranking}}
+            \textcolor{gray}{(AlgoCode \#4565)}
+      \item \href{https://code.algolymp.com/problems/1263}{\textbf{Balanced Parentheses}}
+            \textcolor{gray}{(AlgoCode \#1263)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Medii}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{4}
+      \item \href{https://code.algolymp.com/problems/4355}{\textbf{Olympiad Ranking Comparator}}
+            \textcolor{gray}{(AlgoCode \#4355)}
+      \item \href{https://code.algolymp.com/problems/1270}{\textbf{Sort Database Records}}
+            \textcolor{gray}{(AlgoCode \#1270)}
+      \item \href{https://code.algolymp.com/problems/2389}{\textbf{virus}}
+            \textcolor{gray}{(AlgoCode \#2389 · ONI 2021 VII)}
+      \item \href{https://code.algolymp.com/problems/1922}{\textbf{datorii}}
+            \textcolor{gray}{(AlgoCode \#1922 · OJI 2020 VIII)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Grele}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{8}
+      \item \href{https://code.algolymp.com/problems/4278}{\textbf{Student Registry STL}}
+            \textcolor{gray}{(AlgoCode \#4278)}
+      \item \href{https://code.algolymp.com/problems/12}{\textbf{Leneși}}
+            \textcolor{gray}{(AlgoCode \#12)}
+      \item \href{https://code.algolymp.com/problems/497}{\textbf{bolovani}}
+            \textcolor{gray}{(AlgoCode \#497 · ONI 2023 IX)}
+    \end{enumerate}
+  \end{block}
 \end{frame}
 
 \begin{frame}{Resurse}
-  \begin{columns}[T]
-    \column{0.46\textwidth}
-    \textbf{Română}
-    \begin{itemize}\footnotesize\itemsep1pt
-      \item \href{https://cplusplus.com/doc/tutorial/structures/}{\textbf{cplusplus.com}}
-            \textemdash{} tutorial structuri C++
-      \item \textbf{pbinfo.ro}:
-      \begin{itemize}\tiny\itemsep0pt
-        \item \href{https://www.pbinfo.ro/articole/7652/structuri-de-date-neomogene-in-cpp}{Structuri de date neomogene}
-        \item \href{https://www.pbinfo.ro/articole/7653/tipul-struct}{Tipul struct}
-        \item \href{https://www.pbinfo.ro/articole/7654/operatii-cu-structuri}{Operații cu structuri}
-        \item \href{https://www.pbinfo.ro/articole/7655/structuri-imbricate}{Structuri imbricate}
-        \item \href{https://www.pbinfo.ro/articole/7656/structuri-tablouri-si-functii}{Structuri, tablouri și funcții}
-        \item \href{https://www.pbinfo.ro/articole/23702/standard-template-library-stl}{Standard Template Library (STL)}
-      \end{itemize}
-    \end{itemize}
-
-    \column{0.54\textwidth}
-    \textbf{Engleză}
-    \begin{itemize}\footnotesize\itemsep1pt
-      \item \href{https://cses.fi/book/book.pdf}{\textbf{CPH}}
-            \textemdash{} cap.\ 4: Data Structures
-      \item \textbf{GeeksforGeeks}:
-      \begin{itemize}\tiny\itemsep0pt
-        \item \href{https://www.geeksforgeeks.org/cpp/the-c-standard-template-library-stl/}{STL in C++}
-        \item \href{https://www.geeksforgeeks.org/cpp/structures-in-cpp/}{Structures in C++}
-      \end{itemize}
-      \item \textbf{USACO Guide}:
-      \begin{itemize}\tiny\itemsep0pt
-        \item \href{https://usaco.guide/bronze/intro-ds}{Intro to Data Structures} (Bronze)
-        \item \href{https://usaco.guide/bronze/intro-sets}{Intro to Sets \& Maps} (Bronze)
-        \item \href{https://usaco.guide/gold/intro-sorted-sets}{Sorted Sets} (Gold)
-        \item \href{https://usaco.guide/gold/custom-cpp-stl}{Custom Comparators} (Gold)
-      \end{itemize}
-      \item \textbf{Programiz}:
-      \begin{itemize}\tiny\itemsep0pt
-        \item \href{https://www.programiz.com/cpp-programming/structure}{C++ Structures}
-        \item \href{https://www.programiz.com/cpp-programming/structure-function}{Structure \& Function}
-      \end{itemize}
-    \end{itemize}
-  \end{columns}
+  \begin{enumerate}\footnotesize\itemsep1pt
+    \item \href{https://www.pbinfo.ro/articole/7652/structuri-de-date-neomogene-in-cpp}{\textbf{pbinfo.ro}} \textemdash{} Structuri de date neomogene (RO)
+    \item \href{https://www.pbinfo.ro/articole/7653/tipul-struct}{\textbf{pbinfo.ro}} \textemdash{} Tipul struct (RO)
+    \item \href{https://www.pbinfo.ro/articole/7654/operatii-cu-structuri}{\textbf{pbinfo.ro}} \textemdash{} Operații cu structuri (RO)
+    \item \href{https://www.pbinfo.ro/articole/7655/structuri-imbricate}{\textbf{pbinfo.ro}} \textemdash{} Structuri imbricate (RO)
+    \item \href{https://www.pbinfo.ro/articole/7656/structuri-tablouri-si-functii}{\textbf{pbinfo.ro}} \textemdash{} Structuri, tablouri și funcții (RO)
+    \item \href{https://www.pbinfo.ro/articole/23702/standard-template-library-stl}{\textbf{pbinfo.ro}} \textemdash{} Standard Template Library (RO)
+    \item \href{https://cplusplus.com/doc/tutorial/structures/}{\textbf{cplusplus.com}} \textemdash{} Data structures (EN)
+    \item \href{https://www.geeksforgeeks.org/cpp/the-c-standard-template-library-stl/}{\textbf{GeeksforGeeks}} \textemdash{} STL in C++ (EN)
+    \item \href{https://usaco.guide/bronze/intro-sets}{\textbf{USACO Guide}} \textemdash{} Intro to Sets \& Maps (EN)
+    \item \href{https://usaco.guide/gold/custom-cpp-stl}{\textbf{USACO Guide}} \textemdash{} Custom Comparators (EN)
+    \item \href{https://cses.fi/book/book.pdf}{\textbf{Competitive Programmer's Handbook}} \textemdash{} cap. 4 (EN)
+  \end{enumerate}
 \end{frame}
 
 \end{document}
