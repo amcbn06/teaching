@@ -1,448 +1,515 @@
-\documentclass{beamer}
-\usepackage{../../../resources/themes/algolymp-light}
-\usepackage{booktabs}
-\usepackage{amssymb}
-\usepackage{tikz}
+% ================================================================
+% O singură sursă, două PDF-uri (compilează fiecare de două ori):
+%
+%   La clasă (interactiv, soluția se dezvăluie pe bucăți):
+%     pdflatex -jobname=09-11-greedy-interactive 09-11-greedy.tex
+%
+%   Compact (toți pașii într-un singur slide, pentru elevi / README):
+%     pdflatex -jobname=09-11-greedy "\PassOptionsToClass{handout}{beamer}\input{09-11-greedy.tex}"
+% ================================================================
+\documentclass[9pt]{beamer}
+\usepackage{../../../resources/themes/algolymp-lesson}
+\usetikzlibrary{matrix}
 
-\title{Metoda Greedy}
-\subtitle{Problema spectacolelor $\cdot$ Diverse probleme}
-\author{Andrei Mihai Ciobanu}
-\institute{Algolymp Summer School}
+% Cod: spații păstrate (comentariile rămân aliniate), indentare de 4 spații,
+% funcțiile din STL folosite în lecție colorate ca a doua clasă de cuvinte
+\lstset{basicstyle=\ttfamily\small, columns=fixed, keepspaces=true,
+        aboveskip=3pt, belowskip=3pt, xleftmargin=0.6em, xrightmargin=0.3em,
+        morekeywords=[2]{cin,cout,swap,max,min,sort,vector,pair,make_pair,set,map,unique,lower_bound,upper_bound}, keywordstyle=[2]\color{igSlate}}
+
+% Mod interactiv: întrebarea apare prima, apoi soluția se dezvăluie pe bucăți
+% (\item<2->, \uncover<3->{...}, \begin{remarca}<4->{Concluzie}); hint-ul se
+% folosește doar unde elevii chiar trebuie împinși să se gândească.
+% Totul se afișează cumulativ: ce apare la pasul 2 rămâne vizibil după.
+\newenvironment<>{intrebare}{%
+  \begin{uncoverenv}#1%
+  \begin{block}{Întrebare}}{\end{block}\end{uncoverenv}}
+% Hint și remarcă: text inline cu etichetă colorată, fără cutie
+\newenvironment<>{hint}{%
+  \begin{uncoverenv}#1%
+  \par\textcolor{igMarine}{\textbf{Hint:}}\ }{\par\end{uncoverenv}}
+\newenvironment<>{remarca}[1]{%
+  \begin{uncoverenv}#2%
+  \par\smallskip\textcolor{igMarine}{\textbf{#1:}}\ }{\par\end{uncoverenv}}
+
+% Matrice desenate cu TikZ: prima linie și prima coloană sunt indicii (hd),
+% celelalte celule sunt albastre; zonele se colorează cu stilurile de mai jos.
+\tikzset{
+  mx/.style={matrix of nodes, nodes in empty cells, ampersand replacement=\&,
+    nodes={minimum size=0.46cm, text width=0.46cm, inner sep=0pt, align=center,
+           font=\footnotesize, fill=igBlue!16, execute at begin node={\vphantom{0}}},
+    row 1/.style={nodes={hd}}, column 1/.style={nodes={hd}},
+    row sep=2pt, column sep=2pt},
+  mn/.style={mx, row 1/.style={nodes={}}, column 1/.style={nodes={}}}, % fără indici
+  hd/.style={fill=none, font=\footnotesize\bfseries, text=igOchre!80!black},
+  cg/.style={fill=gray!25},      % celulă neutilizată / zero
+  zt/.style={fill=igBlue!40},    % zona luată în calcul
+  zp/.style={fill=igGreen!45},   % valoare adăugată / aleasă
+  zm/.style={fill=igOchre!55},   % valoare scăzută / eliminată
+  zl/.style={fill=igSlate!28}
+}
+
+\title[Metoda Greedy]{Metoda Greedy}
+\subtitle{Problema spectacolelor \texorpdfstring{$\cdot$}{·} Diverse probleme}
+\author[A. M. Ciobanu]{Andrei Mihai Ciobanu}
+\institute[Algolymp]{Algolymp Summer School}
 \date{}
 \titlegraphic{\includegraphics[width=3cm]{../../../resources/logos/algolymp.png}}
-\setbeamertemplate{frame footer}{Algolymp Summer School}
 
-% ============================================================
+% ================================================================
 \begin{document}
 
-\begin{frame}
-  \titlepage
-\end{frame}
+\igtitleslide
 
-\begin{frame}{Cuprins}
-  \tableofcontents[hideallsubsections]
-\end{frame}
+\newcommand{\ivl}[5]{\fill[#5, draw=black!40] (#2,#1) rectangle (#3,#1+0.42);
+  \node[font=\scriptsize] at ({(#2+#3)/2},{#1+0.21}) {#4};}
+\newcommand{\rw}[4]{\only<#1->{#2} \& \only<#1->{#3} \& \only<#1->{#4} \\}
+\newcommand{\rwf}[5]{\only<#1->{#2} \& \only<#1->{#3} \& \only<#1->{#4} \& \only<#1->{#5} \\}
+\newcommand{\rwd}[5]{#2 \& \only<#1->{#3} \& \only<#1->{#4} \& \only<#1->{#5} \\}
 
-% ============================================================
+% ================================================================
 \section{Ce este Greedy?}
 
-\begin{frame}{Motivație \textemdash{} Problema restului}
-  \begin{block}{Problemă}
-    Se dau monede de valori $1$, $5$, $10$, $50$ lei.
-    Trebuie dat rest de $R$ lei folosind \textbf{cât mai puține monede}.
-  \end{block}
-  \smallskip
-  \textbf{Strategie naturală:} la fiecare pas, se alege
-  \textbf{cea mai mare monedă} care nu depășește restul rămas.
-  \smallskip
+\begin{frame}{Problema restului}
+  Avem monede de valori $1$, $5$, $10$ și $50$ lei. Trebuie să dăm un rest de $R = 63$ lei cu \textbf{cât mai puține monede}.
+  \begin{intrebare}
+    Cum alegeți monedele? Ce decizie luați prima, și pe ce vă bazați?
+  \end{intrebare}
   \begin{itemize}
-    \item Nu se ține cont de pașii următori \textemdash{} doar de cel mai bun pas curent
-    \item Odată aleasă o monedă, nu se mai revine
-    \item Soluția se construiește \textbf{pas cu pas}, fără a ne schimba deciziile pe parcurs
+    \item<2-> Strategie naturală: la fiecare pas alegem \textbf{cea mai mare monedă} care nu depășește restul rămas
+    \item<2-> Nu ne uităm la pașii următori, doar la cel mai bun pas de acum
+    \item<2-> Odată aleasă, o monedă nu se mai schimbă
   \end{itemize}
-  \smallskip
-  Aceasta este esența gândirii \textbf{greedy}.
 \end{frame}
 
-\begin{frame}{Motivație \textemdash{} Rezolvare pentru $R = 63$}
-  \begin{center}
-  \begin{tabular}{rll}
-    \toprule
-    Rest rămas & Monedă aleasă & Observație \\
-    \midrule
-    $63$ & $50$ & cea mai mare monedă $\leq 63$ \\
-    $13$ & $10$ & cea mai mare monedă $\leq 13$ \\
-    $3$  & $1$  & $5 > 3$, deci se alege $1$ \\
-    $2$  & $1$  & \\
-    $1$  & $1$  & \\
-    \midrule
-    $0$  & \textemdash{} & \textbf{total: 5 monede} \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \smallskip
-  La fiecare pas s-a ales \textbf{varianta locală optimă}.
-  Nu se știa de la început că vor fi necesare $5$ monede \textemdash{}
-  soluția s-a construit pas cu pas.
+\begin{frame}{Rezolvare pentru $R = 63$}
+  \begin{columns}[T]
+    \column{0.58\textwidth}
+    \begin{center}
+    \begin{tikzpicture}
+    \matrix[mx, nodes={minimum size=0.5cm, text width=1.0cm},
+            column 3/.style={nodes={text width=3.4cm}}] {
+      Rest \& Moneda \& Observație \\
+      \rw{2}{63}{50}{cea mai mare $\leq 63$}
+      \rw{3}{13}{10}{cea mai mare $\leq 13$}
+      \rw{4}{3}{1}{$5 > 3$, deci alegem $1$}
+      \rw{5}{2}{1}{}
+      \rw{6}{1}{1}{}
+    };
+    \end{tikzpicture}
+    \end{center}
+
+    \column{0.38\textwidth}
+    \begin{intrebare}
+      Câte monede folosim în total? Ne-am fi putut da seama de la început?
+    \end{intrebare}
+    \uncover<7->{Total: $5$ monede. Soluția s-a construit pas cu pas. Cu împărțire întreagă luăm dintr-o dată $\lfloor R/c \rfloor$ monede de valoare $c$: timp $O(k)$ pentru $k$ tipuri de monede.}
+  \end{columns}
 \end{frame}
 
-\begin{frame}{Definiție}
-  \begin{block}{Algoritm Greedy}
-    Un algoritm \textbf{greedy} construiește soluția pas cu pas,
-    făcând la fiecare pas \textbf{cea mai bună alegere locală},
-    fără a reveni ulterior asupra deciziilor luate.
+\begin{frame}{Ce este un algoritm greedy?}
+  \begin{intrebare}
+    Ce înseamnă „cea mai bună alegere locală”? Credeți că se poate reveni asupra unei alegeri deja făcute?
+  \end{intrebare}
+  \begin{block}{Definiție}<2->
+    Un algoritm \textbf{greedy} construiește soluția pas cu pas, făcând la fiecare pas \textbf{cea mai bună alegere locală}, fără a reveni asupra deciziilor luate.
   \end{block}
-  \smallskip
   \begin{itemize}
-    \item \textbf{Fără backtracking} \textemdash{} fiecare decizie e finală
-    \item \textbf{Eficient} \textemdash{} complexitate tipică $O(n \log n)$ sau $O(n)$
-    \item \textbf{Simplu de implementat} \textemdash{} de obicei sortare $+$ parcurgere
+    \item<3-> \textbf{Fără întoarceri}: fiecare decizie este finală
+    \item<3-> \textbf{Rapid}: de obicei $O(n \log n)$ sau $O(n)$, adică o sortare și o parcurgere
   \end{itemize}
-  \smallskip
-  \begin{alertblock}{Greedy $\neq$ algoritm specific}
-    Greedy este o \textbf{paradigmă} \textemdash{} o strategie de gândire.
-    Alegerea ``locală optimă'' diferă de la problemă la problemă.
-    \alert{Nu garantează soluția optimă pentru orice problemă.}
-  \end{alertblock}
+  \begin{remarca}<4->{Atenție}
+    Greedy este o \textbf{strategie de gândire}, nu un algoritm anume. Ce înseamnă „cel mai bun” diferă de la problemă la problemă, iar strategia \textbf{nu este corectă pentru orice problemă}.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}{Structura tipică}
-  Majoritatea algoritmilor greedy urmează același tipar:
-  \smallskip
-  \begin{enumerate}\itemsep12pt
-    \item \textbf{Identifică criteriul de ordonare}
-    \item \textbf{Sortează} elementele după acel criteriu
-    \item \textbf{Parcurge și alege greedy} la fiecare pas
-    \item \textbf{Verifică corectitudinea} alegerii
+  \begin{intrebare}
+    Ce pași am urmat la problema restului? Ce alți pași ar mai trebui când alegerea nu e evidentă?
+  \end{intrebare}
+  \begin{enumerate}\itemsep6pt
+    \item<2-> Alegem \textbf{criteriul} după care ordonăm elementele
+    \item<2-> \textbf{Sortăm} elementele după acest criteriu
+    \item<2-> \textbf{Parcurgem} și alegem greedy la fiecare pas
+    \item<2-> \textbf{Verificăm} că alegerea este corectă (demonstrație sau contraexemple)
   \end{enumerate}
-  \smallskip
-  \begin{block}{Pro tip}
-    La concursuri se poate sări direct la submit \textemdash{}
-    ``\textit{Proof by AC}'' (USACO Guide).
-  \end{block}
 \end{frame}
 
-\begin{frame}{Când NU funcționează Greedy?}
-  \textbf{Contraexemplu} \textemdash{} monede nestandard $\{1, 3, 4\}$, rest $= 6$:
-  \smallskip
+\begin{frame}{Când NU funcționează greedy}
+  Monede de valori $\{1, 3, 4\}$ și rest $R = 6$.
+  \begin{intrebare}
+    Câte monede folosește strategia „cea mai mare monedă”? Există o soluție mai bună?
+  \end{intrebare}
   \begin{columns}[T]
     \column{0.48\textwidth}
-    \textbf{Greedy} (cea mai mare monedă):
-    \begin{itemize}\itemsep4pt
-      \item Alege $4$ \quad rest $= 2$
-      \item Alege $1$ \quad rest $= 1$
-      \item Alege $1$ \quad rest $= 0$
+    \uncover<2->{\textbf{Greedy:}
+    \begin{itemize}\itemsep3pt
+      \item alege $4$, rest $2$
+      \item alege $1$, rest $1$
+      \item alege $1$, rest $0$
     \end{itemize}
-    \smallskip
-    $\Rightarrow$ \textbf{3 monede} \quad \alert{suboptim}
+    $\Rightarrow$ $3$ monede}
 
     \column{0.48\textwidth}
-    \textbf{Soluție optimă:}
-    \begin{itemize}\itemsep4pt
-      \item Alege $3$ \quad rest $= 3$
-      \item Alege $3$ \quad rest $= 0$
+    \uncover<3->{\textbf{Optim:}
+    \begin{itemize}\itemsep3pt
+      \item alege $3$, rest $3$
+      \item alege $3$, rest $0$
     \end{itemize}
-    \smallskip
-    $\Rightarrow$ \textbf{2 monede} \quad $\checkmark$
+    $\Rightarrow$ $2$ monede}
   \end{columns}
-  \smallskip
-  \begin{alertblock}{Concluzie}
-    Greedy poate da soluții \textbf{incorecte}.
-    Trebuie să verificăm că alegerea locală optimă
-    conduce la cea globală optimă.
-  \end{alertblock}
+  \begin{remarca}<4->{Concluzie}
+    Alegerea locală bună nu duce mereu la soluția globală bună. La fiecare problemă trebuie să argumentăm de ce greedy este corect, sau să căutăm un contraexemplu.
+  \end{remarca}
 \end{frame}
 
-% ============================================================
-\section{Problema spectacolelor}
+% ================================================================
+\section{Spectacole}
 
-\begin{frame}{Enunț}
-  \begin{block}{Problema spectacolelor}
-    Se dau $n$ spectacole cu \textbf{start} $s_i$ și \textbf{final} $f_i$.
-    Câte spectacole poți viziona \textbf{cel mult},
-    știind că nu pot rula două simultan?
-  \end{block}
-  \textbf{Exemplu} ($n = 5$):
-  \begin{center}
-  \begin{tabular}{lcc}
-    \toprule
-    Spectacol & Start & Final \\
-    \midrule
-    Film A & 9  & 11 \\
-    Film B & 12 & 14 \\
-    Film C & 15 & 17 \\
-    Film D & 9  & 15 \\
-    Film E & 13 & 18 \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \textbf{Răspuns:} $3$ spectacole (A, B, C).
+\begin{frame}{Problema spectacolelor}
+  Se dau $n$ spectacole, fiecare cu \textbf{start} $s_i$ și \textbf{final} $f_i$. Două spectacole nu pot fi vizionate dacă se suprapun; unul care începe exact când se termină altul poate fi vizionat.
+  \begin{columns}[T]
+    \column{0.45\textwidth}
+    \begin{center}
+    \begin{tikzpicture}
+    \matrix[mx, nodes={minimum size=0.5cm, text width=0.9cm}] {
+      Film \& Start \& Final \\
+      A \& 9  \& 11 \\
+      B \& 12 \& 14 \\
+      C \& 15 \& 17 \\
+      D \& 9  \& 15 \\
+      E \& 13 \& 18 \\
+    };
+    \end{tikzpicture}
+    \end{center}
+
+    \column{0.50\textwidth}
+    \begin{intrebare}
+      Care este numărul maxim de spectacole pe care le putem viziona?
+    \end{intrebare}
+    \uncover<2->{Răspuns: $3$, și anume A, B, C.}
+  \end{columns}
 \end{frame}
 
-\begin{frame}{De ce nu sortăm după \textbf{start}?}
-  \textbf{Contraexemplu:} activități $[1,10],\ [2,3],\ [4,5],\ [6,7]$
-  \begin{block}{Greedy după start (crescător)}
-    Ordine: $[1,10],\ [2,3],\ [4,5],\ [6,7]$
-    \begin{itemize}\itemsep2pt
-      \item Alege $[1,10]$ \quad ($\mathit{last}=10$)
-      \item $[2,3]$: $2 < 10$ \textemdash{} sare
-      \item $[4,5]$: $4 < 10$ \textemdash{} sare
-      \item $[6,7]$: $6 < 10$ \textemdash{} sare
-    \end{itemize}
-    Rezultat: \alert{1 activitate}
-  \end{block}
+\begin{frame}{Ce criteriu de sortare alegem?}
+  \begin{intrebare}
+    Alegem mereu spectacolul care $\ldots$ ? Ce criterii vi se par naturale? Care credeți că este corect?
+  \end{intrebare}
+  \begin{itemize}\itemsep4pt
+    \item<2-> care \textbf{începe} cel mai devreme?
+    \item<2-> care are cea mai \textbf{mică durată}?
+    \item<2-> care se \textbf{termină} cel mai devreme?
+  \end{itemize}
+  \begin{remarca}<3->{Metodă}
+    Pentru fiecare criteriu căutăm un contraexemplu. Doar unul dintre ele nu are contraexemple.
+  \end{remarca}
+\end{frame}
+
+\begin{frame}{Sortare după start: contraexemplu}
+  Intervale $[1,10]$, $[2,3]$, $[4,5]$, $[6,7]$.
   \begin{center}
-  \begin{tikzpicture}[xscale=0.78, yscale=0.75]
-    \draw[->] (0.5,-0.2) -- (11.2,-0.2) node[right,font=\tiny] {$t$};
-    \foreach \xt in {1,2,...,10} {
-      \draw (\xt,-0.13) -- (\xt,-0.27);
-      \node[below,font=\tiny] at (\xt,-0.27) {\xt};
-    }
-    \node[left,font=\scriptsize,orange!80!black] at (0.6,0.3) {\alert{Greedy}};
-    \fill[orange!25,draw=orange!60] (1,0.05) rectangle (10,0.55);
-    \node[font=\tiny] at (5.5,0.3) {\textbf{[1,10]}};
-    \draw[gray!70,dashed] (2,0.05) rectangle (3,0.55);
-    \draw[gray!70,dashed] (4,0.05) rectangle (5,0.55);
-    \draw[gray!70,dashed] (6,0.05) rectangle (7,0.55);
-    \node[left,font=\scriptsize,teal!70!black] at (0.6,0.9) {Optim};
-    \fill[teal!30,draw=teal!60] (2,0.65) rectangle (3,1.15);
-    \node[font=\tiny] at (2.5,0.9) {[2,3]};
-    \fill[teal!30,draw=teal!60] (4,0.65) rectangle (5,1.15);
-    \node[font=\tiny] at (4.5,0.9) {[4,5]};
-    \fill[teal!30,draw=teal!60] (6,0.65) rectangle (7,1.15);
-    \node[font=\tiny] at (6.5,0.9) {[6,7]};
+  \begin{tikzpicture}[xscale=0.8]
+    \draw[->] (0.5,-0.2) -- (11.2,-0.2) node[right, font=\scriptsize] {$t$};
+    \foreach \x in {1,2,...,10} {\draw (\x,-0.13) -- (\x,-0.27); \node[below, font=\scriptsize] at (\x,-0.27) {\x};}
+    \node[left, font=\footnotesize] at (0.7,0.2) {Greedy};
+    \ivl{0}{1}{10}{[1,10]}{igOchre!45}
+    \node[left, font=\footnotesize] at (0.7,0.85) {Optim};
+    \ivl{0.65}{2}{3}{[2,3]}{igGreen!40}
+    \ivl{0.65}{4}{5}{[4,5]}{igGreen!40}
+    \ivl{0.65}{6}{7}{[6,7]}{igGreen!40}
   \end{tikzpicture}
   \end{center}
+  \begin{intrebare}
+    Ce spectacol alege greedy-ul după start crescător și ce se întâmplă cu celelalte?
+  \end{intrebare}
+  \uncover<2->{Alege $[1,10]$ (începe primul) și apoi toate celelalte se suprapun cu el: $1$ spectacol. Optimul are $3$.}
 \end{frame}
 
-\begin{frame}{De ce nu sortăm după \textbf{durată}?}
-  \textbf{Contraexemplu:} activități $[1,5],\ [4,6],\ [5,9]$
-  \smallskip
-  \begin{block}{Greedy după durată (crescătoare: $2,\ 4,\ 4$)}
-    Ordine: $[4,6],\ [1,5],\ [5,9]$
-    \begin{itemize}\itemsep2pt
-      \item Alege $[4,6]$ \quad ($\mathit{last}=6$)
-      \item $[1,5]$: $1 < 6$ \textemdash{} sare
-      \item $[5,9]$: $5 < 6$ \textemdash{} sare
-    \end{itemize}
-    Rezultat: \alert{1 activitate}
-  \end{block}
-  \smallskip
+\begin{frame}{Sortare după durată: contraexemplu}
+  Intervale $[1,5]$, $[4,6]$, $[5,9]$, cu duratele $4$, $2$, $4$.
   \begin{center}
   \begin{tikzpicture}[xscale=0.95]
-    \draw[->] (0.5,-0.2) -- (10,-0.2) node[right,font=\tiny] {$t$};
-    \foreach \xt in {1,2,...,9} {
-      \draw (\xt,-0.13) -- (\xt,-0.27);
-      \node[below,font=\tiny] at (\xt,-0.27) {\xt};
-    }
-    \node[left,font=\scriptsize,orange!80!black] at (0.6,0.3) {\alert{Greedy}};
-    \draw[gray!60,dashed] (1,0.05) rectangle (5,0.55);
-    \node[font=\tiny,gray] at (2.5,0.3) {[1,5]};
-    \fill[orange!25,draw=orange!60] (4,0.05) rectangle (6,0.55);
-    \node[font=\tiny] at (5,0.3) {\textbf{[4,6]}};
-    \draw[gray!60,dashed] (5,0.05) rectangle (9,0.55);
-    \node[font=\tiny,gray] at (7.5,0.3) {[5,9]};
-    \node[left,font=\scriptsize,teal!70!black] at (0.6,0.9) {Optim};
-    \fill[teal!30,draw=teal!60] (1,0.65) rectangle (5,1.15);
-    \node[font=\tiny] at (3,0.9) {[1,5]};
-    \fill[teal!30,draw=teal!60] (5,0.65) rectangle (9,1.15);
-    \node[font=\tiny] at (7,0.9) {[5,9]};
+    \draw[->] (0.5,-0.2) -- (10,-0.2) node[right, font=\scriptsize] {$t$};
+    \foreach \x in {1,2,...,9} {\draw (\x,-0.13) -- (\x,-0.27); \node[below, font=\scriptsize] at (\x,-0.27) {\x};}
+    \node[left, font=\footnotesize] at (0.7,0.2) {Greedy};
+    \ivl{0}{4}{6}{[4,6]}{igOchre!45}
+    \node[left, font=\footnotesize] at (0.7,0.85) {Optim};
+    \ivl{0.65}{1}{5}{[1,5]}{igGreen!40}
+    \ivl{0.65}{5}{9}{[5,9]}{igGreen!40}
   \end{tikzpicture}
   \end{center}
+  \begin{intrebare}
+    Ce alege greedy-ul după durată crescătoare? Poate adăuga apoi alt spectacol?
+  \end{intrebare}
+  \uncover<2->{Alege $[4,6]$, cel mai scurt. Atât $[1,5]$, cât și $[5,9]$ se suprapun cu el: $1$ spectacol. Optimul este $2$.}
 \end{frame}
 
-\begin{frame}{Strategia corectă \textemdash{} sortare după \textbf{final}}
-  \begin{block}{Criteriu}
-    La fiecare pas, alege spectacolul care
-    \textbf{se termină cel mai devreme} și nu se suprapune cu ultimul ales.
-  \end{block}
-  \smallskip
-  \textbf{De ce funcționează?}
-  \begin{itemize}\itemsep6pt
-    \item Un spectacol care se termină mai devreme lasă
-          \textbf{mai mult timp liber} pentru spectacolele viitoare
-    \item Orice altă alegere (cu final mai târziu) lasă
-          \textbf{cel mult la fel de mult timp liber} \textemdash{} niciodată mai mult
-    \item Prin urmare, alegerea cu finalul cel mai mic este
-          \textbf{întotdeauna la fel de bună sau mai bună}
+\begin{frame}{Sortare după final}
+  \begin{intrebare}
+    De ce ar fi bine să alegem spectacolul care se termină cel mai devreme?
+  \end{intrebare}
+  \begin{itemize}\itemsep4pt
+    \item<2-> Un spectacol care se termină mai devreme lasă \textbf{cel mai mult timp liber} pentru cele de după el
+    \item<3-> Fie o soluție optimă oarecare. Primul ei spectacol se termină la $f \geq f_{\min}$, unde $f_{\min}$ este cel mai mic final
+    \item<3-> Îl înlocuim cu spectacolul care se termină la $f_{\min}$: nu apar suprapuneri, iar numărul de spectacole rămâne același
   \end{itemize}
+  \begin{remarca}<4->{Concluzie}
+    Există o soluție optimă care începe cu alegerea greedy. După alegere, problema rămâne aceeași, pe spectacolele ce încep la sau după $f_{\min}$. Acesta este un argument de tip \textbf{exchange argument}.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}{Algoritmul}
-  \begin{block}{Algoritm \textemdash{} Problema spectacolelor}
-    \begin{enumerate}\itemsep6pt
-      \item Sortează spectacolele după $f_i$ crescător
-      \item Inițializează: $\mathit{cnt} \leftarrow 0$,\quad
-            $\mathit{last} \leftarrow -\infty$
-      \item \textbf{Pentru fiecare} spectacol (în ordine):\\
-            dacă $s_i \geq \mathit{last}$:
-            alege-l \quad ($\mathit{cnt}\texttt{++}$,\ $\mathit{last} \leftarrow f_i$)
+  \begin{block}{Problema spectacolelor}
+    \begin{enumerate}\itemsep4pt
+      \item Sortăm spectacolele după $f_i$ crescător
+      \item Inițializăm $\mathit{cnt} = 0$ și $\mathit{last} = -\infty$
+      \item Pentru fiecare spectacol, în ordine: dacă $s_i \geq \mathit{last}$, îl alegem: $\mathit{cnt}$++ și $\mathit{last} = f_i$
     \end{enumerate}
   \end{block}
-  \smallskip
-  Parcurgerea este \textbf{liniară} \textemdash{} fiecare spectacol e inspectat o singură dată.
-  Costul dominant este sortarea.
+  \begin{intrebare}
+    De ce comparăm cu \emph{ultimul ales} și nu cu toate cele alese anterior?
+  \end{intrebare}
+  \uncover<2->{Spectacolele sunt sortate după final, deci ultimul ales are cel mai mare final dintre cele alese: dacă $s_i \geq \mathit{last}$, nu se suprapune cu niciunul.}
+  \begin{remarca}<3->{Egalitate}
+    Scriem $\geq$, nu $>$: un spectacol care începe exact când se termină altul poate fi vizionat; de exemplu $[9,11]$ și $[11,13]$ se acceptă amândouă.
+  \end{remarca}
 \end{frame}
 
 \begin{frame}{Exemplu pas cu pas}
   \begin{center}
-  \begin{tikzpicture}[xscale=0.72, yscale=0.85]
-    \draw[->] (0.5,-0.25) -- (11,-0.25) node[right,font=\tiny] {$t$};
-    \foreach \xt in {9,10,...,18} {
-      \pgfmathtruncatemacro{\xp}{\xt - 8}
-      \draw (\xp,-0.18) -- (\xp,-0.32);
-      \node[below,font=\tiny] at (\xp,-0.32) {\xt};
-    }
-    \fill[teal!30,draw=teal!60] (1,0.05) rectangle (3,0.5); \node[font=\tiny] at (2,0.28) {A};
-    \fill[teal!30,draw=teal!60] (4,0.05) rectangle (6,0.5); \node[font=\tiny] at (5,0.28) {B};
-    \fill[gray!20,draw=gray!50] (1,0.6) rectangle (7,1.05); \node[font=\tiny,gray] at (4,0.83) {D};
-    \fill[teal!30,draw=teal!60] (7,0.6) rectangle (9,1.05); \node[font=\tiny] at (8,0.83) {C};
-    \fill[gray!20,draw=gray!50] (5,1.15) rectangle (10,1.6); \node[font=\tiny,gray] at (7.5,1.38) {E};
+  \begin{tikzpicture}[xscale=0.72]
+    \draw[->] (0.5,-0.2) -- (11,-0.2) node[right, font=\scriptsize] {$t$};
+    \foreach \x in {9,10,...,18} {\pgfmathtruncatemacro{\xp}{\x-8}
+      \draw (\xp,-0.13) -- (\xp,-0.27); \node[below, font=\scriptsize] at (\xp,-0.27) {\x};}
+    \ivl{0}{1}{3}{A}{igBlue!16}
+    \ivl{0}{4}{6}{B}{igBlue!16}
+    \ivl{0.5}{1}{7}{D}{igBlue!16}
+    \ivl{0.5}{7}{9}{C}{igBlue!16}
+    \ivl{1}{5}{10}{E}{igBlue!16}
+    \only<2->{\ivl{0}{1}{3}{A}{igGreen!40}}
+    \only<3->{\ivl{0}{4}{6}{B}{igGreen!40}}
+    \only<4->{\ivl{0.5}{1}{7}{D}{gray!35}}
+    \only<5->{\ivl{0.5}{7}{9}{C}{igGreen!40}}
+    \only<6->{\ivl{1}{5}{10}{E}{gray!35}}
+    \node[font=\footnotesize, anchor=west] at (11.4,0.5) {verde: ales};
+    \node[font=\footnotesize, anchor=west] at (11.4,0.05) {gri: sărit};
   \end{tikzpicture}
   \end{center}
-  \smallskip
   \begin{center}
-  {\footnotesize
-  \begin{tabular}{lccl}
-    \toprule
-    Spectacol & $s_i$ & $f_i$ & Decizie \\
-    \midrule
-    Film A & 9  & 11 & $9 \geq -\infty\ \checkmark$ \quad \textbf{ales} \quad ($\mathit{last}=11$) \\
-    Film B & 12 & 14 & $12 \geq 11\ \checkmark$ \quad \textbf{ales} \quad ($\mathit{last}=14$) \\
-    Film D & 9  & 15 & $9 < 14\ \times$ \quad \textcolor{gray}{sărit} \\
-    Film C & 15 & 17 & $15 \geq 14\ \checkmark$ \quad \textbf{ales} \quad ($\mathit{last}=17$) \\
-    Film E & 13 & 18 & $13 < 17\ \times$ \quad \textcolor{gray}{sărit} \\
-    \bottomrule
-  \end{tabular}}
+  \begin{tikzpicture}
+  \matrix[mx, nodes={minimum size=0.46cm, text width=0.9cm},
+          column 4/.style={nodes={text width=5.2cm}}] {
+    Film \& $s$ \& $f$ \& Decizie \\
+    \rwd{2}{A}{9}{11}{$9 \geq -\infty$: \textbf{ales}, $\mathit{last} = 11$}
+    \rwd{3}{B}{12}{14}{$12 \geq 11$: \textbf{ales}, $\mathit{last} = 14$}
+    \rwd{4}{D}{9}{15}{$9 < 14$: sărit}
+    \rwd{5}{C}{15}{17}{$15 \geq 14$: \textbf{ales}, $\mathit{last} = 17$}
+    \rwd{6}{E}{13}{18}{$13 < 17$: sărit}
+  };
+  \end{tikzpicture}
   \end{center}
-  \smallskip
-  \textbf{Răspuns:} $\mathit{cnt} = 3$ \textemdash{} Film A, Film B, Film C.
 \end{frame}
 
-\begin{frame}[fragile]{Implementare}
-\begin{lstlisting}
-#include <bits/stdc++.h>
-using namespace std;
-
+\begin{frame}[fragile]{Implementare: structura și comparatorul}
+  \begin{lstlisting}
 struct Spectacol {
     int start, finish;
 };
 
-bool cmp(Spectacol a, Spectacol b) {
+bool cmp(const Spectacol& a, const Spectacol& b) {
     return a.finish < b.finish;
 }
-\end{lstlisting}
-  \begin{block}{Comparatorul \texttt{cmp}}
-    Sortăm după \texttt{finish} (ora de final) crescător \textemdash{}
-    exact criteriul greedy.
-  \end{block}
+  \end{lstlisting}
+  \begin{intrebare}
+    Ce criteriu trebuie să realizeze comparatorul? Ce se întâmplă cu două spectacole care au același final?
+  \end{intrebare}
+  \uncover<2->{Sortăm după \texttt{finish} crescător, exact criteriul greedy. La final egal, ordinea nu contează: care dintre ele este ales nu schimbă numărul total.}
 \end{frame}
 
-\begin{frame}[fragile]{Implementare}
-\begin{lstlisting}
+\begin{frame}[fragile]{Implementare: programul}
+  \begin{lstlisting}
 int main() {
     int n; cin >> n;
     vector<Spectacol> v(n);
     for (int i = 0; i < n; i++)
         cin >> v[i].start >> v[i].finish;
-
     sort(v.begin(), v.end(), cmp);
 
-    int cnt = 0, last = -1;
-    for (int i = 0; i < n; i++) {
+    int cnt = 0, last = -1;      // orele sunt >= 0
+    for (int i = 0; i < n; i++)
         if (v[i].start >= last) {
             cnt++;
             last = v[i].finish;
         }
-    }
     cout << cnt << "\n";
 }
-\end{lstlisting}
+  \end{lstlisting}
+  \begin{intrebare}
+    De ce putem folosi \texttt{last = -1} în loc de $-\infty$? Ce complexitate are programul?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Orele sunt $\geq 0$, deci prima comparație $\texttt{start} \geq -1$ e mereu adevărată
+    \item<2-> Sortarea $O(n \log n)$, restul $O(n)$: total $O(n \log n)$
+  \end{itemize}
 \end{frame}
 
-\begin{frame}{Complexitate}
-  \begin{center}
-  \begin{tabular}{lll}
-    \toprule
-    Pas & Operație & Complexitate \\
-    \midrule
-    Citire     & $n$ spectacole    & $O(n)$ \\
-    Sortare    & după ora de final & $O(n \log n)$ \\
-    Parcurgere & o singură trecere & $O(n)$ \\
-    \midrule
-    \textbf{Total} & & $\mathbf{O(n \log n)}$ \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \smallskip
-  \begin{block}{Spațiu și corectitudine}
-    Spațiu: $O(n)$. Corectitudine: \textbf{exchange argument} \textemdash{}
-    orice soluție optimă poate fi transformată în alegerea greedy
-    fără a pierde activități.
-  \end{block}
-\end{frame}
-
-% ============================================================
+% ================================================================
 \section{Alte aplicații}
 
-\begin{frame}{Selectarea celor mai profitabile $k$ elemente}
-  \begin{block}{Problemă}
-    Dintr-un tablou de $n$ valori, alege $k$ elemente astfel încât
-    \textbf{suma lor să fie maximă}.
-  \end{block}
-  \smallskip
-  \textbf{Strategie:} sortează descrescător $\rightarrow$ ia primele $k$ elemente.
-  \smallskip
-  \textbf{Exemplu:} $a = [3, 7, 1, 9, 4]$, $k = 3$
+\begin{frame}{Cele mai bune $k$ elemente}
+  Dintr-un tablou de $n$ valori alegem $k$ elemente cu \textbf{suma maximă}. Exemplu: $a = [3, 7, 1, 9, 4]$, $k = 3$.
+  \begin{intrebare}
+    Ce elemente alegeți? Putem obține o sumă mai mare dacă înlocuim unul dintre ele?
+  \end{intrebare}
   \begin{itemize}
-    \item Sortat: $[9, 7, 4, 3, 1]$
-    \item Suma: $9 + 7 + 4 = 20$ \quad \textcolor{gray}{(optim)}
+    \item<2-> Sortăm descrescător: $[9, 7, 4, 3, 1]$ și luăm primele $k$: $9 + 7 + 4 = 20$
+    \item<2-> Corectitudine: dacă am înlocui un element ales cu unul neales, am pune o valoare mai mică sau egală în loc de una mai mare, deci suma nu ar crește
   \end{itemize}
-  \smallskip
-  \textbf{Corectitudine:} înlocuind orice element din top $k$
-  cu unul mai mic, suma ar \textbf{scădea}.
-  \smallskip
-  \textbf{Complexitate:} $O(n \log n)$
+  \begin{remarca}<3->{Complexitate}
+    $O(n \log n)$, din sortare.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}{Acoperire cu intervale \textemdash{} Enunț}
-  \begin{block}{Problemă}
-    Se dau $m$ intervale $[l_i, r_i]$.
-    Acoperă segmentul $[0, L]$ complet
-    folosind \textbf{cât mai puține intervale}.
-  \end{block}
-  \smallskip
-  \begin{block}{Strategie greedy}
-    Fie $\mathit{pos}$ = capătul drept acoperit până acum (inițial $0$).
-    La fiecare pas:
-    \begin{enumerate}
-      \item Consideră toate intervalele cu $l_i \leq \mathit{pos}$
-      \item Alege cel cu $r_i$ \textbf{maxim}
-      \item Actualizează $\mathit{pos} \leftarrow r_i$
-    \end{enumerate}
-    Repetă până când $\mathit{pos} \geq L$.
-  \end{block}
+\begin{frame}[fragile]{Timpul total de așteptare}
+  La un ghișeu sunt $n$ clienți cu duratele de servire $t_i$. Un client așteaptă cât durează toți cei dinaintea lui. Exemplu: $t = [5, 2, 8]$.
+  \begin{intrebare}
+    În ce ordine îi servim ca suma timpilor de așteptare să fie minimă? Cât este suma în ordinea dată și în cea mai bună ordine?
+  \end{intrebare}
+  \begin{itemize}\itemsep1pt
+    \item<2-> Ordinea $5, 2, 8$: așteptări $0, 5, 7$, suma $12$. Ordinea $2, 5, 8$: așteptări $0, 2, 7$, suma $9$
+    \item<3-> Doi vecini $x$ și $y$ cu $x > y$, în ordinea $x, y$: interschimbându-i, suma scade cu $x - y$, iar ceilalți clienți nu sunt afectați
+  \end{itemize}
+  \begin{uncoverenv}<4->
+  \begin{lstlisting}
+sort(t.begin(), t.end());          // cei scurti primii
+long long asteptare = 0, curent = 0;
+for (int i = 0; i < n; i++) {
+    asteptare += curent;           // cat a asteptat clientul i
+    curent += t[i];
+}
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{remarca}<3->{Concluzie}
+    Se servesc clienții în ordinea crescătoare a duratei. Complexitate $O(n \log n)$.
+  \end{remarca}
 \end{frame}
 
-\begin{frame}{Acoperire cu intervale \textemdash{} Exemplu}
-  $L = 10$, intervale:
-  $[0,4],\ [1,7],\ [2,5],\ [5,10],\ [6,12]$
-  \smallskip
+\begin{frame}{Acoperire cu intervale}
+  Se dau $m$ intervale $[l_i, r_i]$. Acoperim complet segmentul $[0, L]$ cu \textbf{cât mai puține} intervale.
+  \begin{intrebare}
+    Dacă am acoperit deja segmentul $[0, \mathit{pos}]$, ce interval alegem mai departe?
+  \end{intrebare}
+  \begin{itemize}
+    \item<2-> Doar intervalele cu $l_i \leq \mathit{pos}$ pot continua acoperirea fără gol
+    \item<2-> Dintre ele alegem cel cu $r_i$ \textbf{maxim}: ajungem cel mai departe
+    \item<2-> Actualizăm $\mathit{pos} = r_i$ și repetăm până când $\mathit{pos} \geq L$
+  \end{itemize}
+  \begin{remarca}<3->{De ce este corect}
+    Orice acoperire trebuie să conțină un interval cu $l_i \leq \mathit{pos}$ care continuă acoperirea. Înlocuit cu intervalul care ajunge cel mai departe, tot ce era acoperit după $\mathit{pos}$ rămâne acoperit, iar partea dinainte era deja acoperită.
+  \end{remarca}
+\end{frame}
+
+\begin{frame}{Acoperire cu intervale: exemplu}
+  $L = 10$ și intervalele $[0,4]$, $[1,7]$, $[2,5]$, $[5,10]$, $[6,12]$.
   \begin{center}
-  \begin{tabular}{ccll}
-    \toprule
-    Pas & $\mathit{pos}$ & Eligibile ($l \leq \mathit{pos}$) & Ales \\
-    \midrule
-    1 & $0$ & $[0,4]$ & $[0,4]$ $\rightarrow$ $\mathit{pos}=4$ \\[3pt]
-    2 & $4$ & $[1,7],\ [2,5]$ & $[1,7]$ (max $r$) $\rightarrow$ $\mathit{pos}=7$ \\[3pt]
-    3 & $7$ & $[5,10],\ [6,12]$ & $[6,12]$ (max $r$) $\rightarrow$ $\mathit{pos}=12$ \\
-    \bottomrule
-  \end{tabular}
+  \begin{tikzpicture}
+  \matrix[mx, nodes={minimum size=0.46cm, text width=0.8cm},
+          column 3/.style={nodes={text width=2.3cm}},
+          column 4/.style={nodes={text width=3.2cm}}] {
+    Pas \& $\mathit{pos}$ \& Eligibile \& Alegem \\
+    \rwf{2}{1}{0}{$[0,4]$}{$[0,4]$, $\mathit{pos}=4$}
+    \rwf{3}{2}{4}{$[1,7]$, $[2,5]$}{$[1,7]$, $\mathit{pos}=7$}
+    \rwf{4}{3}{7}{$[5,10]$, $[6,12]$}{$[6,12]$, $\mathit{pos}=12$}
+  };
+  \end{tikzpicture}
   \end{center}
-  \smallskip
-  $\mathit{pos} = 12 \geq 10 = L$ \textemdash{} acoperit complet.
-  \smallskip
-  \textbf{Răspuns:} $3$ intervale: $[0,4],\ [1,7],\ [6,12]$.
+  \begin{intrebare}
+    La ce pas ne oprim și ce răspuns obținem?
+  \end{intrebare}
+  \uncover<5->{La pasul $3$ avem $\mathit{pos} = 12 \geq L = 10$: ne oprim. Răspuns: $3$ intervale, $[0,4]$, $[1,7]$ și $[6,12]$.}
 \end{frame}
 
-\begin{frame}{Limitele abordării Greedy}
-  \begin{alertblock}{Greedy nu este mereu corect!}
-    Trebuie să argumentăm că alegerea locală optimă
-    conduce la soluția globală optimă.
-  \end{alertblock}
-  \smallskip
-  \textbf{Cum verificăm corectitudinea?}
-  \begin{enumerate}\itemsep8pt
-    \item \textbf{Exchange argument} \textemdash{} presupui că există o soluție mai bună
-          și arăți că o poți transforma în alegerea greedy fără a pierde calitate
-    \item \textbf{Testare empirică} \textemdash{} compară cu brute force pe cazuri
-          mici ($n \leq 15$)
-    \item \textbf{\textit{Proof by AC}} \textemdash{} trimiți direct la judge
-          și verifici (metodă comună la concursuri)
+\begin{frame}[fragile]{Acoperire cu intervale: implementare}
+  \begin{lstlisting}
+sort(v.begin(), v.end());       // dupa l (operator<)
+int pos = 0, cnt = 0, i = 0;
+while (pos < L) {
+    int best = pos;
+    while (i < m && v[i].l <= pos) {   // intervale eligibile
+        best = max(best, v[i].r);
+        i++;
+    }
+    if (best == pos) {          // nu exista continuare: gol
+        cnt = -1;
+        break;
+    }
+    pos = best;
+    cnt++;
+}
+  \end{lstlisting}
+  \begin{intrebare}
+    De ce indicele $i$ nu se întoarce niciodată? Ce complexitate are bucla?
+  \end{intrebare}
+  \uncover<2->{Un interval deja văzut are $r_i \leq \mathit{best} = \mathit{pos}$ după actualizare, deci nu mai poate extinde acoperirea. Fiecare interval este văzut o dată: $O(m \log m)$ în total, cu sortarea. \texttt{best == pos} înseamnă că nu există acoperire.}
+\end{frame}
+
+\begin{frame}{Cum verificăm că un greedy este corect?}
+  \begin{intrebare}
+    Ai o idee de greedy. Ce faci înainte să trimiți soluția?
+  \end{intrebare}
+  \begin{enumerate}\itemsep4pt
+    \item<2-> \textbf{Spune regula într-o propoziție}: „aleg mereu $\ldots$” (fără „cel mai bun” vag)
+    \item<3-> \textbf{Caută un contraexemplu} cu $3$--$4$ elemente, pe hârtie (ca la monedele $\{1,3,4\}$)
+    \item<4-> \textbf{Compară cu un brute force} pe teste mici aleatoare
+    \item<5-> \textbf{Argument de schimb}: orice soluție optimă poate fi modificată să înceapă cu alegerea mea, fără să se înrăutățească; restul este aceeași problemă, mai mică
   \end{enumerate}
+  \begin{remarca}<6->{Atenție}
+    Dacă programul trece testele de pe un judge, nu e o demonstrație: testele pot să nu conțină cazul care strică strategia.
+  \end{remarca}
 \end{frame}
 
-% ============================================================
+\begin{frame}[fragile]{Test de stres: greedy contra brute force}
+  \begin{intrebare}
+    Cum găsim automat un contraexemplu? Ce două funcții avem nevoie să comparăm?
+  \end{intrebare}
+  \begin{uncoverenv}<2->
+  \begin{lstlisting}
+for (int test = 0; test < 1000; test++) {
+    int n = rand() % 6 + 1;              // teste mici
+    vector<int> a(n);
+    for (int i = 0; i < n; i++)
+        a[i] = rand() % 9 + 1;
+    if (greedy(a) != brut(a)) {          // doua functii
+        cout << "Contraexemplu:";
+        for (int i = 0; i < n; i++) cout << " " << a[i];
+        cout << "\n";
+        return 0;
+    }
+}
+cout << "Nicio diferenta\n";
+  \end{lstlisting}
+  \end{uncoverenv}
+  \begin{itemize}\itemsep1pt
+    \item<3-> \texttt{brut} încearcă \textbf{toate} variantele (permutări, submulțimi): corect, dar lent
+    \item<3-> La un contraexemplu, îl rezolvăm de mână și vedem ce criteriu lipsește
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Corect sau nu?}
+  \begin{intrebare}
+    Pentru fiecare strategie, spune dacă este corectă. Dacă nu, găsește o soluție mai bună pe exemplul dat.
+  \end{intrebare}
+  \begin{enumerate}\itemsep3pt
+    \item Rucsac cu capacitatea $10$ și obiectele (greutate, valoare) $(6,7)$, $(5,6)$, $(5,6)$: luăm obiectele în ordinea \textbf{descrescătoare a valorii} \uncover<2->{$\rightarrow$ \textbf{nu}: luăm $(6,7)$ și nu mai încape nimic ($7$), dar $(5,6) + (5,6)$ dau $12$}
+    \item Rest $30$ cu monedele $\{1, 5, 10, 25\}$: cea mai mare monedă $\leq$ rest \uncover<3->{$\rightarrow$ \textbf{da}: $25 + 5$, $2$ monede (sistem standard)}
+    \item Clienți cu duratele $2, 5, 8$: îi servim în ordinea \textbf{descrescătoare} a duratei \uncover<4->{$\rightarrow$ \textbf{nu}: așteptări $0, 8, 13$, suma $21$, față de $9$}
+  \end{enumerate}
+  \begin{remarca}<5->{Semne de alarmă}
+    Două criterii care se bat între ele (greutate și valoare), monede nestandard, alegeri care schimbă ce este permis mai târziu. Atunci greedy de obicei nu merge, iar soluția este programarea dinamică.
+  \end{remarca}
+\end{frame}
+
+% ================================================================
 \section{Recapitulare}
 
 \begin{frame}{Recapitulare}
@@ -451,49 +518,68 @@ int main() {
     \toprule
     Problemă & Criteriu greedy & Complexitate \\
     \midrule
-    Spectacole          & Sortare după final       & $O(n \log n)$ \\
-    $k$ elemente maxime & Sortare descrescătoare   & $O(n \log n)$ \\
-    Monede standard     & Cea mai mare $\leq$ rest & $O(n)$ \\
-    Acoperire intervale & Extindere maximă         & $O(n \log n)$ \\
+    Spectacole          & sortare după final         & $O(n \log n)$ \\
+    $k$ elemente maxime & sortare descrescătoare     & $O(n \log n)$ \\
+    Monede (standard)   & cea mai mare $\leq$ rest   & $O(k)$, $k$ tipuri \\
+    Timp de așteptare   & sortare după durată crescătoare & $O(n \log n)$ \\
+    Acoperire intervale & maxim $r_i$ cu $l_i \leq \mathit{pos}$ & $O(m \log m)$ \\
     \bottomrule
   \end{tabular}
   \end{center}
-  \smallskip
-  \textbf{Pași tipici:}
-  \begin{enumerate}
-    \item Identifică \textbf{criteriul de ordonare}
-    \item Sortează $+$ parcurge \textbf{liniar}
-    \item Verifică \textbf{corectitudinea} (exchange argument / empiric)
-  \end{enumerate}
+  \begin{itemize}
+    \item Pași tipici: alegem criteriul, sortăm, parcurgem, verificăm corectitudinea
+    \item Spectacole: nu sortăm după start și nici după durată, ci \textbf{după final}
+    \item Monedele $\{1,3,4\}$ arată că greedy poate da un rezultat suboptim
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Probleme de antrenament}
-  \begin{enumerate}\itemsep6pt
-    \item \href{https://cses.fi/problemset/task/1094}{\textbf{Increasing Array}}
-          \textcolor{gray}{(CSES \#1094)}
-    \item \href{https://atcoder.jp/contests/abc088/tasks/abc088_b}{\textbf{Card Game for Two}}
-          \textcolor{gray}{(AtCoder ABC088 B)}
-    \item \href{https://cses.fi/problemset/task/1084}{\textbf{Apartments}}
-          \textcolor{gray}{(CSES \#1084)}
-    \item \href{https://cses.fi/problemset/task/1090}{\textbf{Ferris Wheel}}
-          \textcolor{gray}{(CSES \#1090)}
-    \item \href{https://cses.fi/problemset/task/1629}{\textbf{Movie Festival}}
-          \textcolor{gray}{(CSES \#1629)}
-    \item \href{https://cses.fi/problemset/task/1630}{\textbf{Tasks and Deadlines}}
-          \textcolor{gray}{(CSES \#1630)}
-  \end{enumerate}
+  \begin{block}{Ușoare}
+    \begin{enumerate}\itemsep0pt
+      \item \href{https://code.algolymp.com/problems/1709}{\textbf{Maximum Jobs Within Time}}
+            \textcolor{gray}{(AlgoCode \#1709)}
+      \item \href{https://code.algolymp.com/problems/1421}{\textbf{Maximum Compatible Shows}}
+            \textcolor{gray}{(AlgoCode \#1421)}
+      \item \href{https://code.algolymp.com/problems/1422}{\textbf{Maximum Sum After Sign Changes}}
+            \textcolor{gray}{(AlgoCode \#1422)}
+      \item \href{https://code.algolymp.com/problems/1423}{\textbf{Maximum Pair Product}}
+            \textcolor{gray}{(AlgoCode \#1423)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Medii}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{4}
+      \item \href{https://code.algolymp.com/problems/4359}{\textbf{Activity Selection}}
+            \textcolor{gray}{(AlgoCode \#4359)}
+      \item \href{https://code.algolymp.com/problems/1438}{\textbf{Minimum Pairing Difference}}
+            \textcolor{gray}{(AlgoCode \#1438)}
+      \item \href{https://code.algolymp.com/problems/90}{\textbf{Miguel și Cursa de Cai}}
+            \textcolor{gray}{(AlgoCode \#90)}
+      \item \href{https://code.algolymp.com/problems/8}{\textbf{manuscris}}
+            \textcolor{gray}{(AlgoCode \#8)}
+    \end{enumerate}
+  \end{block}
+  \begin{block}{Grele}
+    \begin{enumerate}\itemsep0pt\setcounter{enumi}{8}
+      \item \href{https://code.algolymp.com/problems/4370}{\textbf{Training Deadline Scheduler}}
+            \textcolor{gray}{(AlgoCode \#4370)}
+      \item \href{https://code.algolymp.com/problems/131}{\textbf{proc}}
+            \textcolor{gray}{(AlgoCode \#131 · ONI 2003 XI-XII)}
+      \item \href{https://code.algolymp.com/problems/3856}{\textbf{algocoin}}
+            \textcolor{gray}{(AlgoCode \#3856 · OJI 2026 VIII)}
+    \end{enumerate}
+  \end{block}
 \end{frame}
 
 \begin{frame}{Resurse}
-  \begin{enumerate}\itemsep10pt
-    \item \href{https://www.pbinfo.ro/articole/16619/metoda-greedy}{\textbf{pbinfo}}
-          \textemdash{} Metoda Greedy (în română)
+  \begin{enumerate}
+    \item \href{https://www.pbinfo.ro/articole/16619/metoda-greedy}{\textbf{pbinfo.ro}}
+          \textemdash{} Metoda Greedy (RO)
     \item \href{https://usaco.guide/bronze/intro-greedy}{\textbf{USACO Guide}}
-          \textemdash{} Introduction to Greedy Algorithms (Bronze)
+          \textemdash{} Introduction to Greedy Algorithms (EN)
     \item \href{https://usaco.guide/silver/greedy-sorting}{\textbf{USACO Guide}}
-          \textemdash{} Greedy Algorithms with Sorting (Silver)
-    \item \href{https://cses.fi/book/book.pdf}{\textbf{CPH}}
-          \textemdash{} cap.\@ 6 \textemdash{} Greedy Algorithms
+          \textemdash{} Greedy Algorithms with Sorting (EN)
+    \item \href{https://cses.fi/book/book.pdf}{\textbf{Competitive Programmer's Handbook}}
+          \textemdash{} cap. 6, Greedy algorithms (EN)
   \end{enumerate}
 \end{frame}
 
