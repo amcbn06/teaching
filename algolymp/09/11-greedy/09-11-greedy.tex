@@ -460,39 +460,11 @@ while (pos < L) {
   \begin{enumerate}\itemsep4pt
     \item<2-> \textbf{Spune regula într-o propoziție}: „aleg mereu $\ldots$” (fără „cel mai bun” vag)
     \item<3-> \textbf{Caută un contraexemplu} cu $3$--$4$ elemente, pe hârtie (ca la monedele $\{1,3,4\}$)
-    \item<4-> \textbf{Compară cu un brute force} pe teste mici aleatoare
-    \item<5-> \textbf{Argument de schimb}: orice soluție optimă poate fi modificată să înceapă cu alegerea mea, fără să se înrăutățească; restul este aceeași problemă, mai mică
+    \item<4-> \textbf{Argument de schimb}: orice soluție optimă poate fi modificată să înceapă cu alegerea mea, fără să se înrăutățească; restul este aceeași problemă, mai mică
   \end{enumerate}
-  \begin{remarca}<6->{Atenție}
+  \begin{remarca}<5->{Atenție}
     Dacă programul trece testele de pe un judge, nu e o demonstrație: testele pot să nu conțină cazul care strică strategia.
   \end{remarca}
-\end{frame}
-
-\begin{frame}[fragile]{Test de stres: greedy contra brute force}
-  \begin{intrebare}
-    Cum găsim automat un contraexemplu? Ce două funcții avem nevoie să comparăm?
-  \end{intrebare}
-  \begin{uncoverenv}<2->
-  \begin{lstlisting}
-for (int test = 0; test < 1000; test++) {
-    int n = rand() % 6 + 1;              // teste mici
-    vector<int> a(n);
-    for (int i = 0; i < n; i++)
-        a[i] = rand() % 9 + 1;
-    if (greedy(a) != brut(a)) {          // doua functii
-        cout << "Contraexemplu:";
-        for (int i = 0; i < n; i++) cout << " " << a[i];
-        cout << "\n";
-        return 0;
-    }
-}
-cout << "Nicio diferenta\n";
-  \end{lstlisting}
-  \end{uncoverenv}
-  \begin{itemize}\itemsep1pt
-    \item<3-> \texttt{brut} încearcă \textbf{toate} variantele (permutări, submulțimi): corect, dar lent
-    \item<3-> La un contraexemplu, îl rezolvăm de mână și vedem ce criteriu lipsește
-  \end{itemize}
 \end{frame}
 
 \begin{frame}{Corect sau nu?}
