@@ -467,20 +467,6 @@ while (pos < L) {
   \end{remarca}
 \end{frame}
 
-\begin{frame}{Corect sau nu?}
-  \begin{intrebare}
-    Pentru fiecare strategie, spune dacă este corectă. Dacă nu, găsește o soluție mai bună pe exemplul dat.
-  \end{intrebare}
-  \begin{enumerate}\itemsep3pt
-    \item Rucsac cu capacitatea $10$ și obiectele (greutate, valoare) $(6,7)$, $(5,6)$, $(5,6)$: luăm obiectele în ordinea \textbf{descrescătoare a valorii} \uncover<2->{$\rightarrow$ \textbf{nu}: luăm $(6,7)$ și nu mai încape nimic ($7$), dar $(5,6) + (5,6)$ dau $12$}
-    \item Rest $30$ cu monedele $\{1, 5, 10, 25\}$: cea mai mare monedă $\leq$ rest \uncover<3->{$\rightarrow$ \textbf{da}: $25 + 5$, $2$ monede (sistem standard)}
-    \item Clienți cu duratele $2, 5, 8$: îi servim în ordinea \textbf{descrescătoare} a duratei \uncover<4->{$\rightarrow$ \textbf{nu}: așteptări $0, 8, 13$, suma $21$, față de $9$}
-  \end{enumerate}
-  \begin{remarca}<5->{Semne de alarmă}
-    Două criterii care se bat între ele (greutate și valoare), monede nestandard, alegeri care schimbă ce este permis mai târziu. Atunci greedy de obicei nu merge, iar soluția este programarea dinamică.
-  \end{remarca}
-\end{frame}
-
 % ================================================================
 \section{Recapitulare}
 
